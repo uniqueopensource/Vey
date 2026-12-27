@@ -14,12 +14,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the WinGet client
-        shell: pwsh
+        shell: powershell
         run: |
-          if (!(Get-Command winget.exe -ErrorAction SilentlyContinue) -or ([version]((winget --version).TrimStart("v")) -lt [version]"1.28.0")) {
-            Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
-            Repair-WinGetPackageManager -AllUsers -Latest -Force
-          }
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable VM required.' }
+          $root='https://github.com/microsoft/winget-cli/releases/download/v1.30.320'
+          $ProgressPreference='SilentlyContinue'
+          $bundle='Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+          $deps='DesktopAppInstaller_Dependencies.zip'
+          Invoke-WebRequest "$root/$bundle" -OutFile $bundle -UseBasicParsing
+          Invoke-WebRequest "$root/$deps" -OutFile $deps -UseBasicParsing
+          if ((Get-FileHash $bundle).Hash -ne 'b2e5161a4e767b18965712a709ddb1b9c01e277a315deb0e125637fa2e627a3c') { throw 'Unexpected app installer download.' }
+          if ((Get-FileHash $deps).Hash -ne '30201a7a84d2204ec2f22729794f86f726cde5c6f33437d1e54a2bc113b500a0') { throw 'Unexpected dependency download.' }
+          Expand-Archive $deps -DestinationPath .\dependencies
+          $x64=@(Get-ChildItem .\dependencies -Recurse -File | Where-Object { $_.FullName -like '*x64*' -and $_.Extension -in @('.appx','.msix') } | Select-Object -ExpandProperty FullName)
+          Write-Output $x64
+          if (!$x64.Count) { throw 'WinGet dependencies missing.' }
+          Add-AppxPackage -Path "$PWD\$bundle" -DependencyPath $x64
           winget --version
       - name: Validate the manifest
         shell: pwsh
