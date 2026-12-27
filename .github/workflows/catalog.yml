@@ -16,9 +16,9 @@ jobs:
       - name: Check the WinGet client
         shell: pwsh
         run: |
-          if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+          if (!(Get-Command winget.exe -ErrorAction SilentlyContinue) -or ([version]((winget --version).TrimStart("v")) -lt [version]"1.28.0")) {
             Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
-            Repair-WinGetPackageManager -AllUsers
+            Repair-WinGetPackageManager -AllUsers -Latest -Force
           }
           winget --version
       - name: Validate the manifest
@@ -55,6 +55,7 @@ jobs:
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable VM required.' }
           $env:SCOOP="$PWD\scoop"
+          New-Item -ItemType Directory -Path "$env:SCOOP\shims","$env:SCOOP\buckets","$env:SCOOP\cache" | Out-Null
           & "$env:SCOOP\apps\scoop\current\bin\scoop.ps1" install https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/vey.json
           if ($LASTEXITCODE) { throw 'Scoop install failed.' }
           . ./tests/window.ps1
