@@ -43,7 +43,7 @@ jobs:
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable VM required.' }
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifest installation unavailable.' }
-          winget install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --source winget --silent --disable-interactivity
+          winget install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity
           if ($LASTEXITCODE) { throw 'WinGet install failed.' }
           . ./tests/window.ps1
           Test-VeyWindow "$env:LOCALAPPDATA\Programs\UniqueOSS\Vey\Vey.exe"
