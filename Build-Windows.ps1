@@ -59,6 +59,11 @@ try {
   Assert-VeyExit "App build"
   node pack/verify.mjs $target
   Assert-VeyExit "App checks"
+  if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+    if (Test-Path "$env:APPDATA\Vey") { throw 'Vey profile already present.' }
+    . ./tests/window.ps1
+    Test-VeyWindow (Join-Path $target 'Vey.exe')
+  }
   & $Makensis "/DSTAGE=$OutputFolder" "pack/installer.nsi"
   Assert-VeyExit "Installer build"
   Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutputFolder "Vey-Setup.exe")
