@@ -45,7 +45,7 @@ try {
   $env:VEY_BENCH=Join-Path $OutputFolder 'benchmark.json'
   foreach ($suite in @('ui','benchmark')) {
     $testProcess=Start-Process -FilePath (Join-Path $runtime 'electron.exe') -WorkingDirectory $PSScriptRoot -ArgumentList "tests/$suite.cjs" -PassThru
-    if (!$testProcess.WaitForExit(125000)) { $testProcess.Kill($true); throw "$suite timed out." }
+    if (!$testProcess.WaitForExit(220000)) { $testProcess.Kill($true); throw "$suite timed out." }
     $file=if ($suite -eq 'ui') { $env:VEY_UI_REPORT } else { $env:VEY_BENCH }
     $report=Get-Content -Raw -LiteralPath $file
     Write-Host $report
@@ -53,7 +53,7 @@ try {
   }
   $ui=Get-Content -Raw $env:VEY_UI_REPORT | ConvertFrom-Json
   $data=Get-Content -Raw $env:VEY_BENCH | ConvertFrom-Json
-  if (!$ui.complete -or $ui.passed -lt 63 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
+  if (!$ui.complete -or $ui.passed -lt 84 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
   $data | Add-Member -NotePropertyName form -NotePropertyValue $ui.timings
   $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
   node pack/build.mjs $runtime $target $bridge
@@ -64,7 +64,7 @@ try {
     if (Test-Path "$env:APPDATA\Vey") { throw 'Vey profile already present.' }
     $env:VEY_SITES=Join-Path $work 'sites.json'
     $smoke=Start-Process -FilePath (Join-Path $runtime 'electron.exe') -WorkingDirectory $PSScriptRoot -ArgumentList "tests/sites.cjs" -PassThru
-    if (!$smoke.WaitForExit(45000)) { $smoke.Kill($true); throw 'Live site test timeout.' }
+    if (!$smoke.WaitForExit(75000)) { $smoke.Kill($true); throw 'Live site test timeout.' }
     $sites=Get-Content -Raw $env:VEY_SITES | ConvertFrom-Json
     Write-Host ($sites | ConvertTo-Json -Depth 5)
     if (!($sites | Where-Object { $_.loaded })) { throw 'No HTTPS test pages loaded.' }

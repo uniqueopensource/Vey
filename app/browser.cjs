@@ -382,6 +382,7 @@ class Vey{
     if(!methods.includes(name)||!['assistant','mcp'].includes(owner))throw Error('Unknown tool.');
     const owned=()=>this.tabs.filter(t=>this.canUse(t,owner));
     const summary=t=>({tab:t.id,title:t.title,shared:t.grant?true:undefined,url:t.grant?t.grant.origin:brief(t.url),loading:t.loading,error:t.error||undefined});
+    if(name==='vey_tabs')return owned().map(summary);
     if(name==='vey_scan'){
       if(this.scanning)throw Error('Another scan is running. Wait for it to finish.');
       this.scanning=true;this.broadcast();

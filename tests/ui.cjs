@@ -13,8 +13,9 @@ const ok=(cond,name)=>{assert.ok(cond,name);console.log('OK',++passed,name);repo
 const mock=s=>new Response('<!doctype html><meta charset="utf-8"><title>Vey fixture</title><h1>Demo '+s+'</h1><p>Test content</p><label>Product name <input name="product"></label><label>Type <select><option>A</option><option>B</option></select></label><label>Accept <input type="checkbox"></label><input type="password" placeholder="Password"><input placeholder="One time code"><button id="show" onclick="this.textContent=\'Done\';document.querySelector(\'p\').textContent=\'Recorded\'">Save draft</button><button onclick="this.remove()">Remove</button><a href="https://fixture.org/more">View more</a><div id="extra"></div>',{headers:{'content-type':'text/html;charset=utf-8'}});
 async function run(){
   await app.whenReady();Menu.setApplicationMenu(null);
+  process.env.APPDATA=root;process.env.XDG_CONFIG_HOME=root;
   v=new Vey(dir);
-  for(const part of ['persist:vey-web','vey-connected','vey-assistant'])require('electron').session.fromPartition(part).protocol.handle('https',req=>mock(new URL(req.url).pathname));
+  for(const part of ['persist:vey-web','vey-connected','vey-assistant','persist:ub-chat'])require('electron').session.fromPartition(part).protocol.handle('https',req=>mock(new URL(req.url).pathname));
   const errors=[];
   app.on('web-contents-created',(_,wc)=>wc.on('console-message',d=>{if(d.level==='error'){errors.push(d.message);console.error('UI ERROR',d.message)}}));
   ipcMain.handle('vey',async(e,cmd,a)=>{
@@ -186,6 +187,95 @@ async function run(){
     ok(JSON.parse(answers[4].content[0].text).applied.length===2&&JSON.parse(answers[5].content[0].text).matched,'real MCP batch and postcondition');
     ok(JSON.parse(answers[6].content[0].text).length===3,'real parallel MCP read');
   }
+  // U Browser checks use only in-memory test sites. Never touch an actual login.
+  ok((await v.command('checkConnector')).includes('13 tools'),'connection test reaches the real Rust executable');
+  ok(await js('document.title.endsWith("U Browser")'),'new title and browser branding');
+  const pview=personal.view.webContents;
+  v.select(personal);await sleep(150);
+  v.confirm=async()=>false;
+  await v.command('grant',{owner:'mcp'});
+  ok(!personal.grant,'declining a grant keeps a personal tab private');
+  v.confirm=async()=>true;
+  await click('#shareNow');await click('[data-do=grantMcp]');
+  ok(personal.grant?.owner==='mcp'&&await js('!document.querySelector("#stopShare").hidden'),'visible tab-sharing switch');
+  await assert.rejects(tool('read',{tab:personal.id}),/protected/);
+  await assert.rejects(tool('close',{tab:personal.id}));
+  await assert.rejects(tool('history',{tab:personal.id,direction:'back'}));
+  ok(true,'shared tabs protect login forms, history and close actions');
+  await pview.executeJavaScript('document.querySelectorAll("input[type=password],input[placeholder]").forEach(e=>e.remove());document.querySelector("h1").textContent="My workspace"');
+  const own=await tool('read',{tab:personal.id,view:'headings'});
+  ok(own.headings[0]==='My workspace'&&own.url==='https://fixture.org','live personal tab read by explicit grant');
+  await assert.rejects(v.tool('vey_read',{tab:personal.id},'assistant'));
+  const write=await tool('run',{tab:personal.id,code:'fa',targets:['Product name','Save draft'],values:['Shared']});
+  ok(write.applied.length===2&&await pview.executeJavaScript('document.querySelector("input").value==="Shared"'),'edit shared tab in place after approval');
+  await click('#stopShare');
+  await assert.rejects(tool('read',{tab:personal.id}));
+  ok(!personal.grant,'one-click revocation hides the tab immediately');
+  await v.command('grant',{owner:'assistant'});
+  ok((await v.tool('vey_tabs',{},'assistant')).some(x=>x.shared&&x.tab===personal.id),'in-app access can be granted separately');
+  await assert.rejects(tool('read',{tab:personal.id}));
+  v.go(personal,'https://second.org/away');await sleep(400);
+  ok(!personal.grant,'sharing revoked on a change of origin');
+  v.go(personal,'https://fixture.org/private');await v.ready(personal,v.epoch);
+  const before=v.tabs.length;
+  // Same pages, same headings and result IDs. Only returned JSON is tokenized.
+  const enc=require('../pack/node_modules/js-tiktoken').getEncoding('o200k_base');
+  const urls=Array.from({length:6},(_,i)=>'https://fixture.org/study/'+i);
+  const trials={separate:[],scan:[]};
+  for(let i=0;i<6;i++)for(const key of i%2?['scan','separate']:['separate','scan']){
+    const start=performance.now();
+    const opened=key==='separate'?await tool('open',{urls}):null;
+    const rows=opened?await tool('read_many',{tabs:opened.map(x=>x.tab)}):await tool('scan',{urls});
+    const elapsed=performance.now()-start;
+    assert.equal(rows.length,6);assert.ok(rows.every((x,i)=>x.headings[0]==='Demo /study/'+i));
+    const tokens=enc.encode(JSON.stringify(rows)).length+(opened?enc.encode(JSON.stringify(opened)).length:0);
+    if(i)trials[key].push({elapsed,tokens});
+    for(const x of rows)await tool('close',{tab:x.tab});
+  }
+  const median=nums=>+nums.sort((a,b)=>a-b)[2].toFixed(2);
+  timings.sixTabs=Object.fromEntries(Object.entries(trials).map(([key,rows])=>[key,{rounds:rows.length,medianMs:median(rows.map(x=>x.elapsed)),medianTokens:median(rows.map(x=>x.tokens))}]));
+  ok(true,'identical final headings for separate calls and scan benchmark');
+  const collection=Array.from({length:24},(_,i)=>'https://fixture.org/research/'+i);
+  const temporary=await tool('scan',{urls:collection,keep:false});
+  ok(temporary.length===24&&temporary.every((x,i)=>!x.tab&&x.headings[0]==='Demo /research/'+i)&&v.tabs.length===before,'24 pages through the bounded queue, in order, released');
+  const kept=await tool('scan',{urls:collection.slice(0,7)});
+  const many=await tool('read_many',{tabs:kept.map(x=>x.tab)});
+  ok(many.length===7&&many.every(x=>x.headings.length===1),'parallel multi-wave read');
+  const jobs=kept.slice(0,6).map((x,i)=>({tab:x.tab,code:'fa',targets:['Product name','Save draft'],values:['Team '+i]}));
+  v.confirm=async()=>false;
+  await assert.rejects(tool('write_many',{jobs}),/declined/);
+  ok((await tool('verify',{tab:jobs[0].tab,text:'Recorded',timeoutMs:0})).matched===false,'declined multi-tab write makes no change');
+  let reviews=0;v.confirm=async()=>{reviews++;return true};
+  await assert.rejects(tool('write_many',{jobs:[jobs[0],{...jobs[1],targets:['Unknown','Save draft']}]}));
+  ok(reviews===0,'all selectors are resolved before bulk approval');
+  const multi=await tool('write_many',{jobs});
+  ok(multi.results.every(x=>x.applied.length===2)&&reviews===1,'six parallel form edits, each with a button click, one combined review');
+  const after=await tool('read_many',{tabs:jobs.map(x=>x.tab),view:'text',filter:'Recorded'});
+  ok(after.every(x=>x.text==='Recorded'),'all six postconditions verified');
+  for(const x of kept)await tool('close',{tab:x.tab});
+  v.stop();
+  await click('#chatToggle');await shot('chats');
+  ok(await js('document.querySelectorAll(".siteGrid button").length===6'),'chat provider choices');
+  await click('[data-chat=chatgpt]');await sleep(450);
+  ok(v.dock.view?.webContents.getURL()==='https://chatgpt.com/'&&v.dock.view.getBounds().width>250&&v.dock.view.getBounds().height>240,'dedicated chat dock and split layout');
+  ok(v.dock.session!==pview.session&&v.dock.session!==ai.view.webContents.session&&await v.dock.view.webContents.executeJavaScript('typeof window.vey==="undefined" && typeof require==="undefined"'),'chat partition and isolation');
+  await assert.rejects(tool('read',{tab:'chatgpt'}));
+  await click('[data-do=dockClose]');await click('[data-chat=claude]');await sleep(350);
+  ok(v.dock.view.webContents.getURL()==='https://claude.ai/new','Claude opens in chat dock');
+  await click('[data-do=dockClose]');await click('[data-do=hide]');
+  v.confirm=async()=>true;
+  const beforeQ=v.tabs.length;
+  const runLine=text=>v.command('chatCommand',{text,tab:v.current.id,url:v.current.url});
+  await assert.rejects(runLine('/read'));
+  await assert.rejects(runLine('send data to someone'));
+  await assert.rejects(runLine('/open https://fixture.org\n/read'));
+  ok(v.tabs.length===beforeQ,'web chat text has no automatic access to a personal tab or model');
+  await runLine('/open https://fixture.org/demo');await v.ready(v.current,v.epoch);
+  ok((await runLine('/headings')).includes('Demo /demo'),'reviewed chat command opens and reads a separate tab');
+  ok((await runLine('/do fill Product name = Book | press Save draft')).includes('2 actions'),'web chat form command reaches Rust and browser review');
+  v.close(v.current);
+  ok(v.tabs.length===before,'temporary tabs released after suite');
+
   const port=JSON.parse(fs.readFileSync(path.join(dir,'bridge.json'))).port;
   const resp=await fetch('http://127.0.0.1:'+port+'/tools',{method:'POST',body:'{}'});
   ok(resp.status===403,'unauthorized local request refused');

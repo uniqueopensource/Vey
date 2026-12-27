@@ -19,8 +19,19 @@ app.whenReady().then(async()=>{
    const tabs=await tool('open',{urls});
    const result=await tool('read_many',{tabs:tabs.map(t=>t.tab),view:'compact'});
    const rows=result.map((x,i)=>({url:urls[i],loaded:!!x.title&&!!(x.text||x.controls?.length),title:x.title?.slice(0,80),controls:x.controls?.length,error:x.error}));
+   for(const id of ['chatgpt','claude','codex','gemini']){
+     try{
+       browser.dock.open(id);
+       const wc=browser.dock.view.webContents;
+       const until=Date.now()+5500;
+       while(wc.isLoadingMainFrame()&&Date.now()<until)await new Promise(r=>setTimeout(r,150));
+       const info=browser.dock.info();
+       rows.push({portal:id,origin:info.origin,title:wc.getTitle().slice(0,80),pageLoaded:!info.error&&!wc.isLoadingMainFrame()&&info.origin.startsWith('https://')});
+     }catch{rows.push({portal:id,pageLoaded:false})}
+     finally{browser.dock.close()}
+   }
    if(process.env.VEY_SITES)fs.writeFileSync(process.env.VEY_SITES,JSON.stringify(rows,null,2)+'\n');
    console.log(rows);
-   browser.shutdown();app.exit(rows.every(x=>x.loaded)?0:2);
+   browser.shutdown();app.exit(rows.slice(0,3).every(x=>x.loaded)?0:2);
  }catch(e){console.error(e);browser.shutdown();app.exit(1)}
 }).catch(e=>{console.error(e);app.exit(1)});

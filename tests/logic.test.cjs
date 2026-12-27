@@ -71,3 +71,71 @@ test('stop before first request',async()=>{
   await assert.rejects(run(settings('ollama','model',''),'test',async()=>{calls++},c.signal,()=>{}));
   assert.equal(calls,0);
 });
+
+const {destination,parseCommand,clientSetup}=require('../app/portals.cjs');
+const {dispatch,Codex,trustedLogin,sessionParams}=require('../app/codex.cjs');
+const {pool,scan,writeMany}=require('../app/parallel.cjs');
+test('web chat homepage selection',()=>{
+  assert.equal(destination('chatgpt'),'https://chatgpt.com/');
+  assert.equal(destination('claude'),'https://claude.ai/new');
+  assert.equal(destination('custom','https://chat.example.org'),'https://chat.example.org/');
+  for(const bad of ['file:///x','http://example.org','https://example.org/secret?code=x','https://127.0.0.1'])assert.throws(()=>destination('custom',bad));
+  assert.throws(()=>destination('constructor'));
+});
+test('commands never fall through to chat or arbitrary code',()=>{
+  assert.deepEqual(parseCommand('/open https://example.org, https://example.net').urls,['https://example.org/','https://example.net/']);
+  assert.equal(parseCommand('/do press Save').line,'press Save');
+  for(const bad of ['/open http://test.org','/read\n/controls','/search a\u202Eb','select all','/do','/open https://x.local','/open file:///x','/open https://a.org|foo','/open https://a.org /do press Next'])assert.throws(()=>parseCommand(bad));
+});
+test('configuration quotes executable paths and rejects invisible input',()=>{
+  const file="C:\\Users\\O'Neil $HOME\\U Browser\\vey-mcp.exe";
+  assert.ok(clientSetup('codex',file).endsWith("'C:\\Users\\O''Neil $HOME\\U Browser\\vey-mcp.exe'"));
+  assert.equal(JSON.parse(clientSetup('claude',file)).mcpServers['u-browser'].command,file);
+  assert.ok(clientSetup('toml',file).includes(JSON.stringify(file)));
+  assert.throws(()=>clientSetup('code',file+'\nhello'));
+  assert.throws(()=>clientSetup('unknown',file));
+});
+test('only official HTTPS login origins may leave the app',()=>{
+  assert.equal(trustedLogin('https://auth.openai.com/authorize?example=demo'),true);
+  for(const s of ['file:///x','https://chatgpt.com.example.org','http://chatgpt.com','https://auth.openai.com:8443','https://someone@auth.openai.com'])assert.equal(trustedLogin(s),false);
+});
+test('dedicated Codex session has limited tools and no local execution environment',()=>{
+  const cfg=sessionParams('/tmp/test');
+  assert.equal(cfg.sandbox,'read-only');assert.equal(cfg.ephemeral,true);
+  assert.deepEqual(cfg.environments,[]);assert.equal(cfg.config.features.shell_tool,false);
+  assert.equal(cfg.dynamicTools.length,1);assert.equal(cfg.dynamicTools[0].name,'u_browser');
+});
+test('Codex tool router merges search and read and rejects other methods',async()=>{
+  const list=[];
+  const send=async(name,args)=>{list.push(name);return name==='vey_search'?[{tab:'xyz'}]:{text:'A',view:args.view}};
+  const result=await dispatch({op:'search',query:'a'},send);
+  assert.deepEqual(list,['vey_search','vey_read']);assert.equal(result.view,'compact');
+  await assert.rejects(dispatch({op:'eval'},send));await assert.rejects(dispatch({op:'read',view:'full'},send));
+});
+test('Codex protocol forwards the expected turn and refuses unrelated requests',async()=>{
+  const c=new Codex('/tmp/test');let sendCount=0;const replies=[];
+  c.send=r=>replies.push(r);
+  c.turn={signal:new AbortController().signal,thread:'t',turnId:'s',progress:()=>{},count:0,send:async n=>{sendCount++;return {n}}};
+  const q={method:'item/tool/call',id:3,params:{threadId:'t',turnId:'s',tool:'u_browser',arguments:{op:'tabs'}}};
+  await c.receive(q);assert.equal(replies[0].result.success,true);
+  await c.receive({...q,params:{...q.params,threadId:'unknown'}});
+  await c.receive({...q,method:'item/commandExecution/requestApproval'});
+  assert.equal(sendCount,1);assert.ok(replies[1].error&&replies[2].error);
+});
+test('bounded worker queue keeps input order and peaks at six',async()=>{
+  let active=0,peak=0;
+  const rows=Array.from({length:57},(_,i)=>i);
+  const out=await pool(rows,async n=>{peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,(n%5)*2));active--;return n});
+  assert.deepEqual(out,rows);assert.equal(peak,6);
+});
+test('parallel operations reject invalid collections before opening or writing',async()=>{
+  const b={tabs:[]};
+  await assert.rejects(scan(b,{urls:Array(25).fill('https://example.org/')},'mcp',()=>{}));
+  await assert.rejects(scan(b,{urls:['https://example.org/','http://unavailable']},'mcp',()=>{}));
+  await assert.rejects(writeMany(b,[{tab:'t'},{tab:'t'}],'mcp',()=>{}));
+});
+test('stop prevents queued page loads',async()=>{
+  let stopped=false,started=0;
+  await assert.rejects(pool(Array(30).fill(0),async()=>{started++;stopped=true},()=>{if(stopped)throw Error('Stopped.')}));
+  assert.equal(started,1);
+});
