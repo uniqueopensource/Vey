@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Vey</title>
+<link href="style.css" rel="stylesheet">
+<script src="assets/icons.js" defer></script><script src="art.js" defer></script><script src="shell.js" defer></script>
+</head>
+<body>
+<header id="chrome">
+ <div class="strip">
+  <button class="brand" data-do="menu" aria-label="Vey menu" title="Vey menu"><img src="assets/mark.svg" width="25" height="25" alt="Vey"></button>
+  <div id="tabs" aria-label="Open tabs"></div>
+  <button class="icon" data-do="new" title="New tab · Ctrl+T" data-icon="plus"></button>
+  <div class="spacer"></div>
+  <button id="panic" class="subtle" data-do="halt" title="Stop current work and disconnect MCP" hidden><span data-icon="square"></span> Stop</button>
+  <button id="bridgeBadge" class="subtle" data-do="activity" hidden><i></i>MCP</button>
+  <div class="caption"><button data-do="min" data-icon="minus" title="Minimize"></button><button id="maximize" data-do="max" title="Maximize"></button><button data-do="exit" data-icon="x" title="Close"></button></div>
+ </div>
+ <div class="toolbar">
+  <button class="icon" data-do="back" id="back" data-icon="arrow-left" title="Back · Alt+Left"></button>
+  <button class="icon" data-do="forward" id="forward" data-icon="arrow-right" title="Forward · Alt+Right"></button>
+  <button class="icon" data-do="reload" id="reload" title="Reload · Ctrl+R"></button>
+  <button class="icon" data-do="home" data-icon="house" title="Home"></button>
+  <form id="location"><span id="origin"></span><span id="ownership" hidden></span><input id="url" aria-label="Address bar" type="text" placeholder="Search or enter a web address" spellcheck="false" autocomplete="off">
+   <button type="button" class="zoom" id="scale" data-do="resetZoom" hidden></button>
+   <button type="button" class="icon" id="star" data-do="bookmark" title="Bookmark · Ctrl+D" data-icon="star"></button>
+  </form>
+  <button class="icon" data-do="downloads" id="download" title="Downloads · Ctrl+J" data-icon="arrow-down-to-line"></button>
+  <button class="icon" data-do="bookmarks" data-icon="book-marked" title="Bookmarks · Ctrl+B"></button>
+  <div class="divider"></div>
+  <button id="aiToggle" data-do="assistant" title="Toggle assistant · Ctrl+I"><span data-icon="sparkles"></span> Assistant</button>
+  <button class="icon" data-do="menu" data-icon="ellipsis" title="Browser menu"></button>
+ </div>
+ <form id="find" hidden>
+  <span data-icon="search"></span><input id="needle" autocomplete="off" aria-label="Find on page" placeholder="Find on page">
+  <span id="matches"></span><button class="icon" type="button" data-do="prev" data-icon="chevron-up" title="Previous match"></button><button class="icon" type="submit" data-icon="chevron-down" title="Next match"></button>
+  <button class="icon" type="button" data-do="closeFind" data-icon="x" title="Close find"></button>
+ </form>
+</header>
+<main id="workspace">
+ <section id="content">
+  <div id="home" hidden>
+   <canvas id="waves" aria-hidden="true"></canvas>
+   <button class="appsMenu" data-do="apps" title="Google apps"><span data-icon="layout-grid"></span> Google apps</button>
+   <div class="center">
+    <div class="wordmark" aria-label="Vey"><svg viewBox="13 18 76 65" aria-hidden="true"><path d="M15 23h13c7 0 10 3 13 10l12 30-7 15h-5L15 23Z" fill="var(--purple)"/><path d="M41 78 62 32q4-9 13-9h11L63 72q-3 6-10 6Z" fill="currentColor"/></svg>Vey</div>
+    <form id="search"><span id="searchSymbol"></span><input id="query" placeholder="Search Google or enter an address" spellcheck="false" aria-label="Search the web" autocomplete="off"><button class="cta" title="Go" data-icon="arrow-right"></button></form>
+    <div id="shortcuts"></div>
+   </div>
+   <div class="foot"><span id="clock"></span><span id="date"></span><button class="glass" data-do="appearance" title="Customize new tab"><span data-icon="settings-2"></span>Customize</button></div>
+  </div>
+  <div id="error" hidden><span data-icon="cloud"></span><h1>This page couldn’t load</h1><p id="reason"></p><button class="primary" data-do="reload">Try again</button></div>
+ </section>
+ <aside id="side" hidden>
+   <div class="sideTop"><strong id="sideTitle"></strong><div class="grow"></div><button id="aux1" class="icon"></button><button id="aux2" class="icon"></button><button data-do="hide" class="icon" title="Close panel" data-icon="x"></button></div>
+   <div id="assistant" hidden>
+    <div id="thread" aria-live="polite">
+     <div class="intro" id="intro">
+      <div class="spark"><svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M20 6C23 18 25 21 37 24C25 27 23 30 20 42C17 30 15 27 3 24C15 21 17 18 20 6Z"/><path fill="var(--purple)" d="M37 0Q38 9 46 10Q38 11 37 19Q36 11 28 10Q36 9 37 0ZM36 33Q37 38 42 39Q37 40 36 45Q35 40 30 39Q35 38 36 33"/></svg></div>
+      <h2>How can I help?</h2>
+      <p id="helper"></p>
+      <div class="quick" id="quick"></div>
+     </div>
+     <div id="messages"></div>
+    </div>
+    <div id="compose">
+      <div id="progress" hidden></div>
+      <div id="shareRow" hidden><button class="plain" data-do="share">Open in AI tab</button><button class="plain" data-do="shareMcp" id="shareMcp">Open in MCP tab</button></div>
+      <button class="connect" data-do="connect" id="connect"></button>
+      <form id="task"><textarea rows="2" id="prompt" maxlength="3500" aria-label="Assistant command" placeholder="Enter a command…"></textarea>
+       <div class="modelRow"><button type="button" id="modelButton" data-do="models"></button><div class="grow"></div><button type="button" class="icon" title="Save this instruction" data-do="saveTask" data-icon="bookmark"></button><button type="button" class="icon" title="Saved tasks" data-do="saved" data-icon="list-checks"></button><button id="send" class="cta" type="submit" data-icon="arrow-up" title="Run"></button></div>
+      </form>
+      <div class="privacy"><span data-icon="shield-check"></span><span id="privacy"></span></div>
+    </div>
+   </div>
+   <div id="panel" hidden></div>
+ </aside>
+</main>
+<dialog id="dialog"><form id="edit"><div class="row"><h2 id="editTitle">Add shortcut</h2><div class="grow"></div><button type="button" class="icon" data-do="cancel" title="Cancel" data-icon="x"></button></div>
+<label>Name<input id="newName" required maxlength="20" autocomplete="off" placeholder="Website name"></label><label>Address<input id="newURL" required autocomplete="off" placeholder="https://example.com"></label>
+<div class="row"><button type="button" class="plain" data-do="cancel">Cancel</button><button class="primary">Save shortcut</button></div></form></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

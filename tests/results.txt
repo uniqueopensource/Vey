@@ -1,0 +1,85 @@
+Vey automated checks, 27 December 2026
+Browser integration on Linux x64 with offline fixtures
+OK 1 home and shortcuts
+OK 2 MCP starts disabled
+OK 3 16 Google service shortcuts
+OK 4 adding a shortcut
+OK 5 deleting shortcut
+OK 6 compact layout
+OK 7 enable local connector from UI
+OK 8 new tab
+OK 9 address navigation
+OK 10 sandbox enabled
+OK 11 web content cannot see privileged shell API
+OK 12 save bookmark
+OK 13 bookmarks panel
+OK 14 back navigation
+OK 15 history stored
+OK 16 personal tabs hidden from tools
+OK 17 three parallel background tabs
+OK 18 read all three tabs directly
+OK 19 credential controls excluded
+OK 20 declined action left form unchanged
+OK 21 four controls in one reviewed batch
+OK 22 actual field values checked
+OK 23 postcondition matched
+OK 24 incremental changes
+OK 25 stale changed label rejected
+OK 26 filtered snapshot
+OK 27 link activation and new document
+OK 28 obsolete reference rejected after navigation
+OK 29 AI pages excluded from history
+OK 30 stop cancels waiting work
+OK 31 copy into separate AI profile
+OK 32 local read works without AI account
+OK 33 local links command
+OK 34 separate built-in and external tools
+OK 35 in-app two-step task with simulated Ollama response
+OK 36 save a reusable instruction
+OK 37 saved tasks load for review without executing
+OK 38 remove a saved task
+OK 39 disconnect clears model
+OK 40 stdio discovery and tool schemas
+OK 41 real stdio → browser → tool result
+OK 42 unauthorized local request refused
+OK 43 disconnect removes local connection file
+OK 44 personal tab restore data
+OK 45 built-in command help
+OK 46 zoom controls
+OK 47 reopen closed tab
+OK 48 clear browsing data retains bookmarks
+OK 49 no renderer console errors
+PASS 49
+Packaged app.asar on Linux x64, same suite
+PASS 49
+Browser logic
+✔ web and search routing (3.573915ms)
+✔ reject unsupported protocols and userinfo (0.813701ms)
+✔ assistant policy allows standard HTTPS destinations only (1.241221ms)
+✔ tool names and schemas (0.492457ms)
+✔ batch bounds, ordering and types (1.152355ms)
+✔ only selected providers receive credentials (1.460413ms)
+✔ ollama simulated task with open, read and answer (10.299364ms)
+✔ openai simulated task with open, read and answer (2.185263ms)
+✔ gemini simulated task with open, read and answer (2.039792ms)
+✔ anthropic simulated task with open, read and answer (1.917259ms)
+✔ malformed model response cannot invoke an action (1.049103ms)
+✔ declined action ends the model loop (0.667929ms)
+✔ stop before first request (0.216508ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 267.011455
+Go connector
+=== RUN   TestProtocol
+--- PASS: TestProtocol (0.00s)
+=== RUN   TestDiscovery
+--- PASS: TestDiscovery (0.00s)
+=== RUN   TestRejectedInputs
+--- PASS: TestRejectedInputs (0.00s)
+PASS
+ok  	uniqueoss.com/vey/bridge	(cached)
