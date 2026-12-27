@@ -1,34 +1,33 @@
-# Vey verification record
+# Vey verification
 
-**27 December 2026 · Windows x64 evaluation package**
+[Windows runs](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml) · [Local results](tests/results.txt) · [Local measurements](tests/linux-benchmark.json)
 
-## Completed checks
+## What the release workflow checks
 
-The source and the packaged application were evaluated using Linux x64 with Electron 45.8.2. Both Electron archives were checked against the release checksums. The Windows bridge was cross-compiled with Go 1.27.5. NSIS 3.11 produced the per-user Windows installer.
+The Windows x64 job tests 13 logic cases, six Rust tests and 63 Chromium integration checks. The Rust suite generates 262,142 nonempty command patterns, compiles each one with sample parameters and checks the decoded operation sequence. The browser suite uses offline fixtures. It tests exact and ambiguous labels, approved and declined batches, stale targets, navigation, pane rendering, tab separation, cancellation, and real stdio connections to the Rust process. Provider responses are simulated.
 
-| Suite | Outcome | Scope |
-| --- | --- | --- |
-| Browser integration | 49 passed | Electron windows, renderer, private and assistant views, local fixtures, shortcuts, bookmarks, stop, isolation, stale references, parallel reading, batch form actions, saved tasks and stdio connector. |
-| Browser logic | 13 passed | Address parsing, command limits, model responses, cancellation and errors. Provider responses were simulated. |
-| MCP server | 3 passed | Protocol discovery, initialization, tool schema listing and rejection of invalid input. |
-| Static checks | Passed | Go vet on Linux and the Windows target. |
-| Packaged application | 49 repeated checks passed | The same browser suite loaded the application archive shipped with the Windows build, using the Linux Electron runtime and Linux bridge. These checks are counted once above. |
-| Package integrity | Passed | Windows PE architecture and subsystem, icon and product resources, Electron flags, main archive header hash and source match for 18 application files. |
-| Installer payload | Passed | Archive test and extraction. SHA-256 matched all 77 staged application files, including the Windows GUI and connector. |
+The job also requests three public HTTPS home pages without signing in. It requires at least one to load and records each result in the release benchmark file. A page title and visible content alone do not establish that a site's other features work.
 
-There are **65 distinct passing checks** across the three automated suites. The integration suite uses locally served test fixtures in real Chromium views and scripted decisions in review dialogs. The stdio test uses the compiled connector, not a simulated MCP client response. No passwords, API keys or real accounts were used.
+The workflow verifies the source files inside the app archive, executable architecture, Electron settings and integrity metadata. It checks that the app opens to a new tab and closes, runs a per-user install and uninstall, and launches the extracted portable build. It checks the npm launcher, MCP bundle, Scoop digest and NuGet payload. The public release step verifies asset checksums against the files tested by the Windows job.
 
-## Outstanding validation
+## Local measurement
 
-This build is unsigned. Windows installation, SmartScreen behavior, native rendering, device access, media playback, website authentication, live model responses, downloads and uninstallation have not been verified on a physical or virtual Windows computer. No public release or production certification is implied. The build does not provide automatic updates or guarantee performance relative to another browser.
+The table records an x64 Linux run with Electron 45.8.2. Compare the Windows release's `benchmark.json` for machine-specific results. Each page has two headings, a paragraph and the listed number of links.
 
-## Native Windows acceptance checklist
+| Links | Task | Earlier median | Current median | Earlier tokens | Current tokens |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 12 | Get headings | 0.472 ms | 0.235 ms | 501 | 31 |
+| 150 | Get headings | 2.705 ms | 0.318 ms | 3,120 | 31 |
+| 600 | Get headings | 13.623 ms | 0.721 ms | 3,509 | 31 |
+| 600 | Full read | 11.410 ms | 1.931 ms | 3,509 | 3,515 |
+| 600 | Unchanged diff | 11.462 ms | 2.001 ms | 845 | 51 |
 
-1. Use a separate Windows x64 test account. Check the installer digest against the accompanying SHA256SUMS.txt. Install normally and confirm shortcuts and launch. Do not disable Windows protections.
-2. Test resizing, high DPI, light and dark themes, keyboard shortcuts, a cold restart and session restoration.
-3. Try Google Search and example.com. Check page navigation, find, bookmark, history, download prompts, cancel, printing and personal sign-in with a test account where supported.
-4. Enable the connector, add the server to a compatible client and list the tools. Confirm private tabs stay out of scope. Open three sites, read them, use the change report, review a harmless form on a test site and confirm Stop prevents new requests.
-5. Select an installed local Ollama model. Ask it to read an AI tab and verify a heading. With separately authorized test accounts, repeat against the cloud providers. Check usage limits and failure messages.
-6. Clear data, check the file list and uninstall. Confirm only the installed app and shortcuts are removed, and preferences are retained as documented.
+The baseline is the earlier Vey 0.1.0 reader, preserved in `tests/page-baseline.cjs`. The two implementations run in separate isolated worlds in the same Chromium window. After five warmups the test alternates their order for 41 measured trials. The heading task used to require a full response. The optimized version returns just the headings with page metadata. For full reads the harness compares text, controls and pagination. Randomized reference strings can change token counts. Full reads and small diffs can cost more tokens than before.
 
-The check names are in `tests/results.txt`. The Windows archive includes a digest for the installer. The source archive includes additional hashes for the packaged components.
+Read timing includes renderer communication and JSON serialization. Token counts use o200k_base on the result JSON. Model instructions, tool listings, inference, networking and page loading are excluded. Other tokenizers can give different results. These tests do not measure total AI billing or compare browsers.
+
+The form test runs 21 timed batches after three warmups on a loaded fixture. Each includes starting a local Rust process, selecting controls by label, filling text, choosing an option, checking or unchecking a box and pressing a button. The harness immediately approves the test. Median time was 8.64 ms and the 95th percentile was 10.32 ms. Human decisions, internet calls and remote responses can take much longer.
+
+## Remaining limits
+
+The binaries are unsigned and updates are manual. Before broader deployment, check a non-administrator Windows desktop with your endpoint protection, real client versions and intended websites. Validate provider costs with your own account settings. Tests do not establish compatibility with every site, production reliability, an independent security assessment or a one-second guarantee.

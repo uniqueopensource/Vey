@@ -31,6 +31,7 @@ async function run(){
   await js('document.activeElement.blur()');
   await shot('home');
   ok(await js('document.querySelectorAll(".pin").length===6 && !document.querySelector("#home").hidden'),'home and shortcuts');
+  ok(wc.getURL()==='vey://shell/index.html'&&await js('typeof window.vey.send==="function" && document.styleSheets.length>0'),'trusted app protocol and isolated preload');
   ok(!v.conn.active,'MCP starts disabled');
   await click('.appsMenu');
   ok(await js('document.querySelectorAll(".appGrid button").length===16'),'16 Google service shortcuts');

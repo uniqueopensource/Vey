@@ -1,12 +1,43 @@
 # Vey
 
-Vey is a Windows x64 browser by UniqueOSS. It can expose short-lived page controls to an AI assistant through eight local MCP tools. Your regular tabs, the in-app assistant, and connected assistants use three separate Chromium sessions.
+[![Windows verification](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-333)](LICENSE)
 
-This build is for evaluation. It has been exercised on Linux using Electron and isolated web fixtures. The Windows artifacts were cross-built. Native Windows, live provider and broad website compatibility checks are still needed.
+**A Windows browser that AI assistants can operate by name.** Read six tabs together, find fields by label and approve a batch of edits without moving the mouse.
+
+[Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
+
+Vey uses Chromium for web pages and Rust for local command compilation and the MCP connector. Your regular tabs, the built-in assistant and connected assistants each have their own browsing session. This Windows x64 build is unsigned and receives updates by manual download.
+
+## Try it
+
+Press **Ctrl+I** and run these commands one at a time.
+
+```text
+open example.com, wikipedia.org
+compare
+headings
+```
+
+On a page with the labels City and Search in a built-in AI tab, try the following command. Check the site and the proposed values before approving.
+
+```text
+/do fill City = Delhi | press Search
+```
+
+Use `patterns fill choose check press` to see the short code for a sequence. The command panel can save instructions for later review. Commands run locally. Opening a website still makes a request to that site.
+
+## Installing
+
+Download **Vey-Setup.exe** or extract **Vey-Portable.zip** and start Vey.exe. Check the SHA-256 digest against the release checksum file. The installer puts Vey in `%LOCALAPPDATA%\Programs\UniqueOSS\Vey` and adds desktop and Start menu shortcuts. Vey keeps your default browser unchanged. Both options use the profile in `%APPDATA%\Vey`. Removing the app preserves that profile.
+
+For Scoop, install the versioned release manifest.
+
+```powershell
+scoop install https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/vey.json
+```
 
 ## Using Vey
-
-The Windows archive includes the per-user installer and a short guide. The installer puts Vey in `%LOCALAPPDATA%\Programs\UniqueOSS\Vey` and adds desktop and Start menu shortcuts. It leaves your default browser alone. The uninstaller preserves the profile in `%APPDATA%\Vey`.
 
 Open a new tab and use the address bar or pick one of 16 Google shortcuts. Choose Google, Bing, or DuckDuckGo in Settings. You can set a theme, change the new-tab wallpaper, add shortcuts, bookmark pages, find text, control downloads, zoom, print, or restore up to 12 personal tabs.
 
@@ -54,13 +85,36 @@ Support depends on the client and any administrator restrictions. A remote chatb
 | `vey_tabs` | List MCP tabs and their current status. |
 | `vey_open` | Open up to six HTTPS URLs in the background. |
 | `vey_search` | Start a search on the configured search engine. |
-| `vey_read` | Read visible text and up to 75 labeled controls. Use filter, offset or diff for targeted reads. |
+| `vey_read` | Choose headings, compact, text, controls or full. Filter by phrase, page with offset, or request a diff after a full read. |
+| `vey_read_many` | Read up to six MCP tabs at once. Defaults to headings. |
+| `vey_patterns` | Turn a sequence such as fill choose press into a short command. |
+| `vey_run` | Execute one reviewed form command using exact, unique labels in the specified tab. |
 | `vey_act` | Review and apply up to 24 field edits, choices, toggles or scrolls. Only the final operation can activate a control or submit a form. |
 | `vey_verify` | Check visible text for up to ten seconds. |
 | `vey_history` | Go back or forward, or reload. |
 | `vey_close` | Close an MCP tab. |
 
 Download links use normal browser downloads with review in managed tabs. No tool returns arbitrary local files. A failed action may have partly completed. Read the current state first. Vey limits the in-app model to 14 calls per task. Some actions require a real user gesture or manual handoff.
+
+## Rust form commands
+
+Use the short code when labels are known. Use a fresh reference from `vey_read` when more than one visible control has the same name. Each operation requires a target. Only fill and choose consume a value.
+
+| Code | Operation |
+| --- | --- |
+| f | Fill a text field |
+| c | Choose an option |
+| y or n | Check or uncheck |
+| a | Press a button or follow a link as the last step |
+| e | Submit through a field in a form as the last step |
+
+A sample `vey_run` argument object follows.
+
+```json
+{"tab":"id-from-vey-tabs","code":"fcya","targets":["City","Type","Local","Search"],"values":["Delhi","News"]}
+```
+
+Up to eight edits with three endings (stop, press, submit) give 262,142 nonempty combinations. Rust builds just the requested pattern. These are parameterized sequences using 11 MCP tools. The unit test compiles and decodes every sequence. A particular page must have the corresponding controls.
 
 ## Components
 
@@ -78,13 +132,13 @@ Download links use normal browser downloads with review in managed tabs. No tool
 
 ## Rebuild on Windows
 
-Use a clean Windows x64 development machine with Node.js 24, npm, Go 1.23 or newer, PowerShell and NSIS 3.11. Place makensis.exe on PATH or set the Makensis parameter. The included source ships without download caches. The script downloads pinned Electron 45.8.2 from GitHub, verifies SHA-256, restores locked build dependencies, runs tests, builds the helper, and produces a Windows directory and installer. It requires a new output folder.
+Use a clean Windows x64 development machine with Node.js 24, npm, stable Rust with Clippy and rustfmt, PowerShell 7 and NSIS 3.11 or later. Place makensis.exe on PATH or set the Makensis parameter. The included source ships without download caches. The script downloads pinned Electron 45.8.2 from GitHub, verifies SHA-256, restores locked build dependencies, runs tests, builds the helper, and produces a Windows directory and installer. It requires a new output folder.
 
 ```powershell
 .\Build-Windows.ps1 -OutputFolder .\out -Makensis 'C:\Program Files (x86)\NSIS\makensis.exe'
 ```
 
-For an independent check of an unpacked build after restoring the pack dependencies, run `node pack/verify.mjs .\out\Vey`. The Windows script itself still needs a native test run.
+For an independent check of an unpacked build after restoring the pack dependencies, run `node pack/verify.mjs .\out\Vey`. The release workflow also checks launch, silent install and uninstall on a clean Windows runner.
 
 ## Storage and limits
 
@@ -96,4 +150,4 @@ For an independent check of an unpacked build after restoring the pack dependenc
 
 ## Credits
 
-Vey source uses the MIT license. Electron and Chromium notices are included with the Windows package, alongside the Go runtime license. Inter, Lucide and Simple Icons licenses are under `app/ui/assets`. Third-party service names and marks identify their respective websites. No affiliation is implied.
+Vey source uses the MIT license. Electron and Chromium notices are included with the Windows package, alongside the Rust dependency licenses. Inter, Lucide and Simple Icons licenses are under `app/ui/assets`. Third-party service names and marks identify their respective websites. No affiliation is implied.

@@ -1,11 +1,24 @@
 'use strict';
 const {BrowserWindow,WebContentsView,Menu,session,dialog,clipboard,shell,app}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
-const {pathToFileURL}=require('node:url');
+const {protocol}=require('electron');
+// Only the trusted UI session serves the bundled, immutable application assets.
+protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true}}]);
 const {setTimeout:delay}=require('node:timers/promises');
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
-const UI=pathToFileURL(path.join(__dirname,'ui','index.html')).href;
+const UI='vey://shell/index.html';
+const assets=new Map(Object.entries({
+  '/index.html':'text/html; charset=utf-8','/shell.js':'text/javascript; charset=utf-8',
+  '/art.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8',
+  '/assets/icons.js':'text/javascript; charset=utf-8','/assets/inter.woff2':'font/woff2','/assets/mark.svg':'image/svg+xml'
+}));
+async function serveUI(request){
+  const u=new URL(request.url),type=assets.get(u.pathname);
+  if(request.method!=='GET'||u.protocol!=='vey:'||u.host!=='shell'||u.username||u.password||u.search||!type)return new Response(null,{status:404});
+  const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1)));
+  return new Response(bytes,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
+}
 const prefs=Object.freeze({sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:false,webviewTag:false,webSecurity:true,allowRunningInsecureContent:false,navigateOnDragDrop:false,spellcheck:true,devTools:false});
 const HOME=[
   ['Google','https://www.google.com/'],['YouTube','https://www.youtube.com/'],['Gmail','https://mail.google.com/'],['Drive','https://drive.google.com/'],['GitHub','https://github.com/']
@@ -37,6 +50,7 @@ class Vey{
   get current(){return this.tabs.find(t=>t.id===this.chosen)}
   get live(){return this.window&&!this.window.isDestroyed()&&!this.window.webContents.isDestroyed()}
   async start(){
+    if(!session.defaultSession.protocol.isProtocolHandled('vey'))session.defaultSession.protocol.handle('vey',serveUI);
     this.partitions={personal:session.fromPartition('persist:vey-web'),mcp:session.fromPartition('vey-connected'),assistant:session.fromPartition('vey-assistant')};
     for(const [type,ses] of Object.entries(this.partitions))this.configure(ses,type);
     this.window=new BrowserWindow({show:false,title:'Vey',width:1430,height:924,minWidth:850,minHeight:590,frame:false,backgroundColor:'#f4f5f8',autoHideMenuBar:true,

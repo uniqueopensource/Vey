@@ -8,6 +8,7 @@ $null = New-Item -Type Directory -Path $OutputFolder
 $work = Join-Path $OutputFolder "work"
 $null = New-Item -Type Directory -Path $work
 $oldReport = $env:VEY_UI_REPORT
+$oldSites = $env:VEY_SITES
 $oldBench = $env:VEY_BENCH
 $oldMcp = $env:VEY_MCP
 function Assert-VeyExit([string]$Action) {
@@ -52,7 +53,7 @@ try {
   }
   $ui=Get-Content -Raw $env:VEY_UI_REPORT | ConvertFrom-Json
   $data=Get-Content -Raw $env:VEY_BENCH | ConvertFrom-Json
-  if (!$ui.complete -or $ui.passed -lt 62 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
+  if (!$ui.complete -or $ui.passed -lt 63 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
   $data | Add-Member -NotePropertyName form -NotePropertyValue $ui.timings
   $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
   node pack/build.mjs $runtime $target $bridge
@@ -61,6 +62,14 @@ try {
   Assert-VeyExit "App checks"
   if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
     if (Test-Path "$env:APPDATA\Vey") { throw 'Vey profile already present.' }
+    $env:VEY_SITES=Join-Path $work 'sites.json'
+    $smoke=Start-Process -FilePath (Join-Path $runtime 'electron.exe') -WorkingDirectory $PSScriptRoot -ArgumentList "tests/sites.cjs" -PassThru
+    if (!$smoke.WaitForExit(45000)) { $smoke.Kill($true); throw 'Live site test timeout.' }
+    $sites=Get-Content -Raw $env:VEY_SITES | ConvertFrom-Json
+    Write-Host ($sites | ConvertTo-Json -Depth 5)
+    if (!($sites | Where-Object { $_.loaded })) { throw 'No HTTPS test pages loaded.' }
+    $data | Add-Member -NotePropertyName liveSites -NotePropertyValue $sites
+    $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
     . ./tests/window.ps1
     Test-VeyWindow (Join-Path $target 'Vey.exe')
   }
@@ -69,6 +78,7 @@ try {
   Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutputFolder "Vey-Setup.exe")
 } finally {
   $env:VEY_UI_REPORT=$oldReport
+  $env:VEY_SITES=$oldSites
   $env:VEY_BENCH=$oldBench
   $env:VEY_MCP=$oldMcp
   Pop-Location
