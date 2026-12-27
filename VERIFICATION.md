@@ -2,6 +2,20 @@
 
 [Windows runs](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml) · [Local results](tests/results.txt) · [Local measurements](tests/linux-benchmark.json)
 
+## Windows release
+
+The [release run](https://github.com/uniqueopensource/Vey/actions/runs/52080643362) succeeded. All 82 logic, Rust and browser checks passed. The three public pages were Example Domain, Wikipedia and Google. The installer and extracted portable app both opened to a working new tab and closed cleanly. The installed copy uninstalled successfully. An additional [Scoop check](https://github.com/uniqueopensource/Vey/actions/runs/52081227085/job/161038202694) installed and opened the published ZIP.
+
+[Windows benchmark](tests/windows-benchmark.json) · [Release checksums](tests/windows-sha256.txt) · [Download files](https://github.com/uniqueopensource/Vey/releases/tag/v0.1.1)
+
+| 600-link fixture | Earlier median | Release median | Earlier tokens | Release tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Get headings | 8.930 ms | 0.419 ms | 3,734 | 31 |
+| Full read | 9.103 ms | 1.408 ms | 3,734 | 3,740 |
+| Unchanged diff | 9.247 ms | 1.521 ms | 845 | 51 |
+
+The four-operation form test on Windows took 22.03 ms at the median, 24.10 ms at the 95th percentile and 24.16 ms at the maximum. The test harness supplied immediate approval. The benchmark method and limits are described below.
+
 ## What the release workflow checks
 
 The Windows x64 job tests 13 logic cases, six Rust tests and 63 Chromium integration checks. The Rust suite generates 262,142 nonempty command patterns, compiles each one with sample parameters and checks the decoded operation sequence. The browser suite uses offline fixtures. It tests exact and ambiguous labels, approved and declined batches, stale targets, navigation, pane rendering, tab separation, cancellation, and real stdio connections to the Rust process. Provider responses are simulated.

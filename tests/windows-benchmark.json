@@ -1,0 +1,129 @@
+{
+  "baseline": "0.1.0",
+  "build": "0.1.1",
+  "platform": "win32",
+  "arch": "x64",
+  "electron": "45.8.2",
+  "rounds": 41,
+  "encoding": "o200k_base",
+  "scope": "Median local Chromium read including renderer IPC and JSON serialization, with token counts on returned JSON. Excludes page loads, network, inference, MCP framing and approvals.",
+  "rows": [
+    {
+      "links": 12,
+      "task": "full",
+      "beforeMs": 0.525,
+      "afterMs": 0.487,
+      "speedup": 1.078,
+      "beforeTokens": 513,
+      "afterTokens": 525,
+      "tokenRatio": 0.977
+    },
+    {
+      "links": 12,
+      "task": "headings",
+      "beforeMs": 0.479,
+      "afterMs": 0.25,
+      "speedup": 1.916,
+      "beforeTokens": 513,
+      "afterTokens": 31,
+      "tokenRatio": 16.548
+    },
+    {
+      "links": 12,
+      "task": "unchanged",
+      "beforeMs": 0.504,
+      "afterMs": 0.474,
+      "speedup": 1.064,
+      "beforeTokens": 35,
+      "afterTokens": 45,
+      "tokenRatio": 0.778
+    },
+    {
+      "links": 150,
+      "task": "full",
+      "beforeMs": 2.333,
+      "afterMs": 1.136,
+      "speedup": 2.054,
+      "beforeTokens": 3195,
+      "afterTokens": 3195,
+      "tokenRatio": 1
+    },
+    {
+      "links": 150,
+      "task": "headings",
+      "beforeMs": 2.364,
+      "afterMs": 0.281,
+      "speedup": 8.401,
+      "beforeTokens": 3195,
+      "afterTokens": 31,
+      "tokenRatio": 103.065
+    },
+    {
+      "links": 150,
+      "task": "unchanged",
+      "beforeMs": 2.448,
+      "afterMs": 1.246,
+      "speedup": 1.964,
+      "beforeTokens": 35,
+      "afterTokens": 45,
+      "tokenRatio": 0.778
+    },
+    {
+      "links": 600,
+      "task": "full",
+      "beforeMs": 9.103,
+      "afterMs": 1.408,
+      "speedup": 6.464,
+      "beforeTokens": 3734,
+      "afterTokens": 3740,
+      "tokenRatio": 0.998
+    },
+    {
+      "links": 600,
+      "task": "headings",
+      "beforeMs": 8.93,
+      "afterMs": 0.419,
+      "speedup": 21.328,
+      "beforeTokens": 3734,
+      "afterTokens": 31,
+      "tokenRatio": 120.452
+    },
+    {
+      "links": 600,
+      "task": "unchanged",
+      "beforeMs": 9.247,
+      "afterMs": 1.521,
+      "speedup": 6.079,
+      "beforeTokens": 845,
+      "afterTokens": 51,
+      "tokenRatio": 16.569
+    }
+  ],
+  "form": {
+    "samples": 21,
+    "medianMs": 22.03,
+    "p95Ms": 24.1,
+    "maxMs": 24.16,
+    "scope": "Local fixture, fresh Rust compiler process, label resolution and four page actions. Review approved by the test harness. Excludes page load, human response and inference."
+  },
+  "liveSites": [
+    {
+      "url": "https://example.com/",
+      "loaded": true,
+      "title": "Example Domain",
+      "controls": 1
+    },
+    {
+      "url": "https://www.wikipedia.org/",
+      "loaded": true,
+      "title": "Wikipedia",
+      "controls": 12
+    },
+    {
+      "url": "https://www.google.com/",
+      "loaded": true,
+      "title": "Google",
+      "controls": 12
+    }
+  ]
+}

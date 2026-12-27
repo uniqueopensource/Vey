@@ -5,9 +5,11 @@
 
 **A Windows browser that AI assistants can operate by name.** Read six tabs together, find fields by label and approve a batch of edits without moving the mouse.
 
-[Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
+[Download page](https://uniqueopensource.github.io/Vey/) · [Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
 
 Vey uses Chromium for web pages and Rust for local command compilation and the MCP connector. Your regular tabs, the built-in assistant and connected assistants each have their own browsing session. This Windows x64 build is unsigned and receives updates by manual download.
+
+[![Vey home screen with the Assistant panel](https://uniqueopensource.github.io/Vey/vey.png)](https://uniqueopensource.github.io/Vey/)
 
 ## Try it
 
@@ -31,10 +33,17 @@ Use `patterns fill choose check press` to see the short code for a sequence. The
 
 Download **Vey-Setup.exe** or extract **Vey-Portable.zip** and start Vey.exe. Check the SHA-256 digest against the release checksum file. The installer puts Vey in `%LOCALAPPDATA%\Programs\UniqueOSS\Vey` and adds desktop and Start menu shortcuts. Vey keeps your default browser unchanged. Both options use the profile in `%APPDATA%\Vey`. Removing the app preserves that profile.
 
-For Scoop, install the versioned release manifest.
+For Scoop, install the [tested versioned manifest](https://github.com/uniqueopensource/Vey/actions/runs/52081227085/job/161038202694).
 
 ```powershell
 scoop install https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/vey.json
+```
+
+You can also follow this repository as a Scoop bucket.
+
+```powershell
+scoop bucket add vey-browser https://github.com/uniqueopensource/Vey.git
+scoop install vey-browser/vey
 ```
 
 ## Using Vey
@@ -56,6 +65,16 @@ To ask about a personal page, choose **Open in AI tab** or **Open in MCP tab** a
 1. Launch Vey. In Settings, open **Connect assistants** and enable the local connector.
 2. Use the displayed copy button for your actual installation path. Add `vey-mcp.exe` as a local stdio server with no arguments. In clients that use JSON, merge the `vey` entry into the existing `mcpServers` object. Paths with spaces are supported.
 3. Restart or reconnect the client. Leave Vey open. Ask it to list Vey tabs, open `https://example.com` in Vey and return the visible heading.
+
+The bridge is included in both browser downloads. For clients that support a local bundle, install [Vey.mcpb](https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/Vey.mcpb).
+
+| Connector distribution | Package |
+| --- | --- |
+| Official MCP Registry | [io.github.uniqueopensource/vey](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.uniqueopensource%2Fvey/versions/0.1.1) |
+| GitHub Packages for npm | [@uniqueopensource/vey-mcp](https://github.com/orgs/uniqueopensource/packages/npm/package/vey-mcp) |
+| GitHub Packages for NuGet | [UniqueOSS.Vey.Mcp](https://github.com/orgs/uniqueopensource/packages/nuget/package/UniqueOSS.Vey.Mcp) |
+
+Each option needs a running Windows x64 copy of Vey. The GitHub registries can require authentication. For a direct download, use the [release files](https://github.com/uniqueopensource/Vey/releases/tag/v0.1.1).
 
 A sample Claude-style configuration follows. Replace the user name or copy the generated configuration.
 
