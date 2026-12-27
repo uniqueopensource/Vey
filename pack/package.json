@@ -8,6 +8,7 @@
     "simple-icons": "^16.41.0"
   },
   "devDependencies": {
+    "fflate": "^0.8.2",
     "js-tiktoken": "^1.0.21"
   }
 }

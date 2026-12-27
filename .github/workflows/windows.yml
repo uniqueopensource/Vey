@@ -62,3 +62,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash pack/publish.sh
+  packages:
+    needs: distribute
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [npm, nuget, mcp]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Vey-Windows
+          path: out
+      - name: Distribute connector
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash pack/registry.sh "${{ matrix.channel }}"

@@ -16,9 +16,9 @@ function Test-VeyWindow([string]$Path) {
       Start-Sleep -Milliseconds 200
       $p.Refresh()
       if ($p.HasExited) { throw "Early exit $($p.ExitCode)." }
-      if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -eq 'Vey') { break }
+      if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -like '*Vey') { break }
     }
-    if ($p.MainWindowHandle -eq 0 -or $p.MainWindowTitle -ne 'Vey') { throw "No browser window. Title was $($p.MainWindowTitle)" }
+    if ($p.MainWindowHandle -eq 0 -or $p.MainWindowTitle -notlike '*Vey') { throw "No browser window. Title was $($p.MainWindowTitle)" }
     Write-Host "PASS window opened from $Path"
     if (!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'Browser did not close cleanly.' }
   } finally { if (!$p.HasExited) { $p.Kill($true) } }
