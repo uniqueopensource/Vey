@@ -47,7 +47,7 @@ jobs:
           '{"network":{"downloader":"wininet"}}' | Set-Content -LiteralPath $prefs -Encoding utf8NoBOM
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifest installation unavailable.' }
-          $process=Start-Process -FilePath winget -ArgumentList 'install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity --verbose-logs' -PassThru -NoNewWindow -RedirectStandardOutput result.txt -RedirectStandardError errors.txt
+          $process=Start-Process -FilePath winget -ArgumentList 'install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --scope user --silent --disable-interactivity --verbose-logs' -PassThru -NoNewWindow -RedirectStandardOutput result.txt -RedirectStandardError errors.txt
           $finished=$process.WaitForExit(55000)
           if (!$finished) {
             Get-Content result.txt -Tail 8
@@ -64,7 +64,10 @@ jobs:
           Get-Content errors.txt -Tail 6
           if (!$finished -or $process.ExitCode -ne 0) { throw 'WinGet install failed.' }
           . ./tests/window.ps1
-          Test-VeyWindow "$env:LOCALAPPDATA\Programs\UniqueOSS\Vey\Vey.exe"
+          $installed=Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages","$env:ProgramFiles\WinGet\Packages" -Recurse -Filter Vey.exe -ErrorAction SilentlyContinue | Where-Object FullName -Like '*UniqueOSS.Vey*' | Select-Object -First 1
+          if (!$installed) { throw 'No WinGet browser installation.' }
+          if (!(Test-Path (Join-Path $installed.DirectoryName 'vey-mcp.exe'))) { throw 'No paired Rust connector.' }
+          Test-VeyWindow $installed.FullName
   scoop:
     runs-on: windows-2025
     timeout-minutes: 6
