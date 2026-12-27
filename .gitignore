@@ -1,7 +1,0 @@
-node_modules/
-out/
-*.log
-*.tmp
-.env*
-.DS_Store
-target/
