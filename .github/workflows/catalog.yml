@@ -41,10 +41,18 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable VM required.' }
+          $prefs=(winget settings export | ConvertFrom-Json).userSettingsFile
+          if (!$prefs -or !$prefs.StartsWith($env:LOCALAPPDATA,[StringComparison]::OrdinalIgnoreCase)) { throw 'Expected a temporary user settings path.' }
+          New-Item -ItemType Directory -Path (Split-Path $prefs) -Force | Out-Null
+          '{"network":{"downloader":"wininet"}}' | Set-Content -LiteralPath $prefs -Encoding utf8NoBOM
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifest installation unavailable.' }
-          winget install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity
-          if ($LASTEXITCODE) { throw 'WinGet install failed.' }
+          $process=Start-Process -FilePath winget -ArgumentList 'install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity' -PassThru -NoNewWindow -RedirectStandardOutput result.txt -RedirectStandardError errors.txt
+          $finished=$process.WaitForExit(180000)
+          if (!$finished) { $process.Kill($true) }
+          Get-Content result.txt -Tail 8
+          Get-Content errors.txt -Tail 6
+          if (!$finished -or $process.ExitCode -ne 0) { throw 'WinGet install failed.' }
           . ./tests/window.ps1
           Test-VeyWindow "$env:LOCALAPPDATA\Programs\UniqueOSS\Vey\Vey.exe"
   scoop:
