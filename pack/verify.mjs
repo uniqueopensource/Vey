@@ -7,23 +7,23 @@ import * as pe from 'resedit';
 import * as asar from '@electron/asar';
 import {getCurrentFuseWire} from '@electron/fuses';
 const root=path.resolve(process.argv[2]),src=fileURLToPath(new URL('../app',import.meta.url));
-const binary=path.join(root,'Vey.exe'),arc=path.join(root,'resources','app.asar');
+const binary=path.join(root,'UBrowser.exe'),arc=path.join(root,'resources','app.asar');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-for(const file of ['Vey.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
+for(const file of ['UBrowser.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
 assert.equal(fs.existsSync(path.join(root,'resources','default_app.asar')),false);
-for(const name of ['Vey.exe','vey-mcp.exe']){
+for(const name of ['UBrowser.exe','vey-mcp.exe']){
  const b=fs.readFileSync(path.join(root,name));
  assert.equal(b.toString('ascii',0,2),'MZ');
  const pos=b.readUInt32LE(60);
  assert.equal(b.readUInt16LE(pos+4),0x8664);
- assert.equal(b.readUInt16LE(pos+24+68),name==='Vey.exe'?2:3);
+ assert.equal(b.readUInt16LE(pos+24+68),name==='UBrowser.exe'?2:3);
 }
 const meta=pe.NtExecutableResource.from(pe.NtExecutable.from(fs.readFileSync(binary),{ignoreCert:true}));
 const slot=meta.entries.find(i=>i.type==='INTEGRITY'&&i.id==='ELECTRONASAR');
 const arr=JSON.parse(Buffer.from(slot.bin).toString('utf8'));
 assert.deepEqual(arr,[{file:'resources\\app.asar',alg:'SHA256',value:hash(asar.getRawHeader(arc).headerString)}]);
 const vi=pe.Resource.VersionInfo.fromEntries(meta.entries)[0];
-assert.equal(vi.getStringValues(vi.getAvailableLanguages()[0]).ProductName,'Vey');
+assert.equal(vi.getStringValues(vi.getAvailableLanguages()[0]).ProductName,'U Browser');
 const flags=await getCurrentFuseWire(binary);
 for(const [k,v] of [[0,48],[1,49],[2,48],[3,48],[4,49],[5,49],[7,48]])assert.equal(flags[k],v);
 let count=0;

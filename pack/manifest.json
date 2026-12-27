@@ -1,9 +1,9 @@
 {
   "manifest_version": "0.3",
   "name": "vey",
-  "display_name": "Vey Browser",
-  "version": "0.1.1",
-  "description": "Use Vey's separate browser tabs to search sites, read pages and review form changes. Requires Vey running on Windows x64 with Connect assistants enabled.",
+  "display_name": "U Browser",
+  "version": "0.2.0",
+  "description": "Use separate browser tabs to search sites, read pages and review form changes. Requires U Browser running on Windows x64 with Connect assistants enabled.",
   "author": {"name":"UniqueOSS","url":"https://uniqueoss.com"},
   "homepage": "https://github.com/uniqueopensource/Vey",
   "license": "MIT",

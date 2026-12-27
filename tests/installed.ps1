@@ -10,23 +10,23 @@ function Start-VeyInstaller([string]$Path) {
   if ($p.ExitCode -ne 0) { throw "Installer failed $($p.ExitCode)." }
 }
 . ./tests/window.ps1
-Start-VeyInstaller "$PWD\out\Vey-Setup.exe"
+Start-VeyInstaller "$PWD\out\U-Browser-Setup.exe"
 if (!(Test-Path $reg) -or !(Test-Path "$install\Uninstall.exe")) { throw 'Missing registration.' }
 node pack/verify.mjs $install
 if ($LASTEXITCODE) { throw 'Installed app failed verification.' }
-Test-VeyWindow "$install\Vey.exe"
+Test-VeyWindow "$install\UBrowser.exe"
 Start-VeyInstaller "$install\Uninstall.exe"
 for ($i=0;$i -lt 150 -and ((Test-Path $install) -or (Test-Path $reg));$i++) { Start-Sleep -Milliseconds 200 }
 if ((Test-Path $reg) -or (Test-Path $install)) { throw 'Incomplete uninstall.' }
 Write-Host 'PASS installer, startup, graceful exit and uninstall'
 Push-Location out
 try {
-  Copy-Item Vey\vey-mcp.exe .
-  7z a -tzip -mx=5 -bso0 Vey-Portable.zip Vey
+  Copy-Item UBrowser\vey-mcp.exe .
+  7z a -tzip -mx=5 -bso0 U-Browser-Portable.zip UBrowser
   if ($LASTEXITCODE) { throw 'ZIP creation failed.' }
-  7z x -bso0 Vey-Portable.zip -owork/check
+  7z x -bso0 U-Browser-Portable.zip -owork/check
   if ($LASTEXITCODE) { throw 'ZIP extraction failed.' }
-  Test-VeyWindow "$PWD\work\check\Vey\Vey.exe"
+  Test-VeyWindow "$PWD\work\check\UBrowser\UBrowser.exe"
 } finally { Pop-Location }
 if (Test-Path pack\packages.ps1) { .\pack\packages.ps1 }
 Push-Location out

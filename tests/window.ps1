@@ -13,9 +13,9 @@ function Test-VeyWindow([string]$Path) {
         foreach ($child in $children) { Write-Host ('Startup dialog ' + $child.Current.Name) }
         throw 'Unexpected Windows error dialog.'
       }
-      if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -like 'New tab*Vey') { break }
+      if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -like 'New tab*U Browser') { break }
     }
-    if ($p.MainWindowHandle -eq 0 -or $p.MainWindowTitle -notlike 'New tab*Vey') { throw "No browser window. Title was $($p.MainWindowTitle)" }
+    if ($p.MainWindowHandle -eq 0 -or $p.MainWindowTitle -notlike 'New tab*U Browser') { throw "No browser window. Title was $($p.MainWindowTitle)" }
     Write-Host "PASS window opened from $Path"
     if (!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'Browser did not close cleanly.' }
   } catch { if (Test-Path $log) { Get-Content $log -Tail 25 }; throw } finally { if (!$p.HasExited) { $p.Kill($true) } }

@@ -19,7 +19,7 @@ try {
   $archive = Join-Path $work "electron.zip"
   $runtime = Join-Path $work "runtime"
   $bridge = Join-Path $work "vey-mcp.exe"
-  $target = Join-Path $OutputFolder "Vey"
+  $target = Join-Path $OutputFolder "UBrowser"
   $uri = "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip"
   Invoke-WebRequest -Uri $uri -OutFile $archive
   if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3") { throw "The Electron download failed validation." }
@@ -71,11 +71,11 @@ try {
     $data | Add-Member -NotePropertyName liveSites -NotePropertyValue $sites
     $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
     . ./tests/window.ps1
-    Test-VeyWindow (Join-Path $target 'Vey.exe')
+    Test-VeyWindow (Join-Path $target 'UBrowser.exe')
   }
   & $Makensis "/DSTAGE=$OutputFolder" "pack/installer.nsi"
   Assert-VeyExit "Installer build"
-  Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutputFolder "Vey-Setup.exe")
+  Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutputFolder "U-Browser-Setup.exe")
 } finally {
   $env:VEY_UI_REPORT=$oldReport
   $env:VEY_SITES=$oldSites

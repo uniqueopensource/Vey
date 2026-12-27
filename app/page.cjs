@@ -1,5 +1,11 @@
 // This function is serialized into an isolated JavaScript world. Do not add closures.
 module.exports=function page(req) {
+  if(req.sharedOrigin){
+    if(location.origin!==req.sharedOrigin||/\/(login|sign[-_]?in|oauth|authorize|checkout|payment|password|mfa)(?:[/?#]|$)/i.test(location.pathname))return {protectedPage:true};
+    for(const el of document.querySelectorAll('input[type=password],input[autocomplete="one-time-code"],input[autocomplete^="cc-"]')){
+      if(el.getClientRects().length&&el.checkVisibility({checkVisibilityCSS:true}))return {protectedPage:true};
+    }
+  }
   const compact=(s,n=140)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   const shown=e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&!!e.getClientRects().length&&!e.closest('[hidden],[inert],[aria-hidden=true]');
   const S=globalThis.__vey||(globalThis.__vey={prefix:Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>v.toString(16).padStart(2,'0')).join(''),n:0,refs:new Map(),ids:new WeakMap(),last:null});
@@ -26,7 +32,7 @@ module.exports=function page(req) {
   const scan=()=>{
     const found=[],filter=compact(req.filter,250).toLowerCase();
     const view=req.view||'full',short=view==='compact',limit=short?12:75;
-    const base={title:compact(document.title,180),url:location.origin+location.pathname.slice(0,600)};
+    const base={title:compact(document.title,180),url:req.sharedOrigin||location.origin+location.pathname.slice(0,600)};
     const offset=Math.max(0,Math.min(50000,req.offset|0));
     if(view==='headings'){
       const data=[];let passed=0;

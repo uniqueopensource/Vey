@@ -1,9 +1,9 @@
 [package]
 name = "vey-mcp"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Native command compiler and MCP bridge for the Vey browser"
+description = "Native command compiler and MCP bridge for U Browser"
 repository = "https://github.com/uniqueopensource/Vey"
 license = "MIT"
 publish = false

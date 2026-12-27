@@ -181,7 +181,7 @@ async function run(){
     }
     bridge.stdin.end();assert.equal(await exit,0);
     const answers=stdout.trim().split('\n').map(x=>JSON.parse(x).result);
-    ok(answers[1].tools.length===11&&answers[3].supportedVersions.includes('2026-07-28'),'stdio discovery and tool schemas');
+    ok(answers[1].tools.length===13&&answers[3].supportedVersions.includes('2026-07-28'),'stdio discovery and tool schemas');
     ok(JSON.parse(answers[2].content[0].text).length===3,'real stdio → browser → tool result');
     ok(JSON.parse(answers[4].content[0].text).applied.length===2&&JSON.parse(answers[5].content[0].text).matched,'real MCP batch and postcondition');
     ok(JSON.parse(answers[6].content[0].text).length===3,'real parallel MCP read');

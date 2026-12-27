@@ -5,8 +5,8 @@ const {zipSync,unzipSync}=require('fflate');
 const {spawnSync}=require('node:child_process');
 const {version}=require('../app/package.json');
 const repo='https://github.com/uniqueopensource/Vey';
-const description="Local MCP connector for Vey Browser. Windows x64 only. Install Vey, start it and enable Connect assistants in Settings.";
-const readme='# Vey Browser for Windows\n\n'+description+'\n\n[Download the desktop app]('+repo+'/releases/latest). The included executable speaks MCP over stdio. Only use trusted desktop clients. Vey keeps its regular tabs separate. Review each form action. Stop disconnects the connector. This build is unsigned.\n';
+const description="Local MCP connector for U Browser. Windows x64 only. Install U Browser, start it and enable Connect assistants in Settings.";
+const readme='# U Browser for Windows\n\n'+description+'\n\n[Download the desktop app]('+repo+'/releases/latest). The included executable speaks MCP over stdio. Only use trusted desktop clients. U Browser keeps its regular tabs separate. Review each form action. Stop disconnects the connector. This build is unsigned.\n';
 const out=path.resolve('out'),work=path.join(out,'work'),exe=fs.readFileSync(path.join(out,'vey-mcp.exe'));
 const license=Buffer.concat([fs.readFileSync('LICENSE'),Buffer.from('\n'),fs.readFileSync('pack/Rust-LICENSES.txt')]);
 const emit=(name,x)=>fs.writeFileSync(path.join(out,name),typeof x==='string'||ArrayBuffer.isView(x)?x:JSON.stringify(x,null,2)+'\n');
@@ -24,7 +24,7 @@ const zip=unzipSync(bundle);
 const entry=JSON.parse(Buffer.from(zip['manifest.json'])).server;
 assert.equal(entry.mcp_config.command,'${__dirname}/'+entry.entry_point);
 assert.deepEqual(Buffer.from(zip[entry.entry_point]),exe);
-emit('Vey.mcpb',bundle);
+emit('U-Browser.mcpb',bundle);
 const npm='work/npm/';
 fs.mkdirSync(path.join(out,npm),{recursive:true});
 emit(npm+'package.json',{name:'@uniqueopensource/vey-mcp',version,description,author:'UniqueOSS',license:'MIT',repository:{type:'git',url:'git+'+repo+'.git'},os:['win32'],cpu:['x64'],bin:{'vey-mcp':'./cli.cjs'},files:['cli.cjs','vey-mcp.exe','README.md','LICENSE.txt'],publishConfig:{registry:'https://npm.pkg.github.com'}});
@@ -35,7 +35,7 @@ emit(npm+'LICENSE.txt',license);
 emit(npm+'cli.cjs',`#!/usr/bin/env node
 'use strict';
 const child=require('node:child_process').spawn(require('node:path').join(__dirname,'vey-mcp.exe'),[],{stdio:'inherit',windowsHide:true});
-child.once('error',()=>{console.error('Unable to start Vey on this PC.');process.exitCode=1});
+child.once('error',()=>{console.error('Unable to start U Browser on this PC.');process.exitCode=1});
 child.once('exit',code=>process.exitCode=code??1);
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill());
 `);
@@ -52,7 +52,7 @@ emit('work/UniqueOSS.Vey.Mcp.nuspec',`<?xml version="1.0"?>
 <file src="npm/LICENSE.txt" target="" />
 <file src="npm/README.md" target="" />
 </files></package>`);
-const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(out,'Vey-Portable.zip'))).digest('hex');
-emit('vey.json',{version,description:'Browser with a Rust command engine and separate AI tabs.',homepage:repo,license:'MIT',architecture:{'64bit':{url:repo+'/releases/download/v'+version+'/Vey-Portable.zip',hash}},extract_dir:'Vey',bin:'vey-mcp.exe',shortcuts:[['Vey.exe','Vey']]});
+const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(out,'U-Browser-Portable.zip'))).digest('hex');
+emit('u-browser.json',{version,description:'Browser with a Rust command engine and separate AI tabs.',homepage:repo,license:'MIT',architecture:{'64bit':{url:repo+'/releases/download/v'+version+'/U-Browser-Portable.zip',hash}},extract_dir:'UBrowser',bin:'vey-mcp.exe',shortcuts:[['UBrowser.exe','U Browser']]});
 console.log('PASS MCPB archive, native connector and npm command');
 

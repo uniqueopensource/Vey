@@ -1,7 +1,45 @@
 [
   {
+    "name": "vey_scan",
+    "description": "Open and read up to 24 HTTPS sites in groups of six. Defaults to headings. Pass keep=false to release temporary tabs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "string"
+          }
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "headings",
+            "compact",
+            "text",
+            "controls"
+          ]
+        },
+        "filter": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "Default true. False closes these tabs after reading."
+        }
+      },
+      "required": [
+        "urls"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "vey_tabs",
-    "description": "List accessible assistant tabs. Personal tabs are never shared.",
+    "description": "List accessible assistant tabs. Includes personal tabs only when explicitly shared with MCP.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -55,7 +93,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         },
         "filter": {
           "type": "string",
@@ -94,7 +132,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         },
         "actions": {
           "type": "array",
@@ -143,7 +181,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         },
         "text": {
           "type": "string",
@@ -170,7 +208,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         },
         "direction": {
           "type": "string",
@@ -196,7 +234,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         }
       },
       "required": [
@@ -207,14 +245,14 @@
   },
   {
     "name": "vey_read_many",
-    "description": "Read up to six different AI tabs concurrently. Defaults to headings.",
+    "description": "Read 1\u201324 different AI tabs, six at a time. Defaults to headings.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "tabs": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 6,
+          "maxItems": 24,
           "uniqueItems": true,
           "items": {
             "type": "string"
@@ -271,7 +309,7 @@
       "properties": {
         "tab": {
           "type": "string",
-          "description": "ID of a Vey assistant tab."
+          "description": "ID of an accessible U Browser tab."
         },
         "code": {
           "type": "string",
@@ -299,6 +337,60 @@
         "tab",
         "code",
         "targets"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "vey_write_many",
+    "description": "Edit 1\u20136 distinct tabs in parallel with one user review. One vey_run command per tab. Verify each result. Partial changes are possible.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "jobs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "tab": {
+                "type": "string",
+                "description": "ID of an accessible U Browser tab."
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^(?=.)[fcyn]{0,8}[ae]?$"
+              },
+              "targets": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 9,
+                "items": {
+                  "type": "string",
+                  "maxLength": 140
+                }
+              },
+              "values": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "maxLength": 5000
+                }
+              }
+            },
+            "required": [
+              "tab",
+              "code",
+              "targets"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "jobs"
       ],
       "additionalProperties": false
     }

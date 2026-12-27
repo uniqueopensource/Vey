@@ -20,7 +20,7 @@ try {
   foreach ($exe in @('work\nuget\tools\vey-mcp.exe','work\package\vey-mcp.exe')) {
     if ((Get-FileHash $exe).Hash -ne $expected) { throw "Incorrect binary in $exe" }
   }
-  $manifest=Get-Content -Raw vey.json | ConvertFrom-Json
-  if ((Get-FileHash Vey-Portable.zip).Hash -ne $manifest.architecture.'64bit'.hash) { throw 'Wrong Scoop digest.' }
+  $manifest=Get-Content -Raw u-browser.json | ConvertFrom-Json
+  if ((Get-FileHash U-Browser-Portable.zip).Hash -ne $manifest.architecture.'64bit'.hash) { throw 'Wrong Scoop digest.' }
   Write-Host 'PASS npm and NuGet binaries, Scoop digest'
 } finally { Pop-Location }

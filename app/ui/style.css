@@ -209,3 +209,56 @@ dialog .row{justify-content:end;gap:8px}
 .appGrid svg{height:23px;width:23px}
 .appGrid .initial{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;color:var(--violet);background:var(--tint);font-weight:650}
 @container (max-height:530px){.appsMenu{top:6px;right:14px}}
+
+.wordmark{letter-spacing:-.065em;font-size:clamp(38px,6.7cqh,61px);gap:.28em;white-space:nowrap}
+.wordmark img{width:1em;height:1em}
+#chatToggle.on{color:var(--violet);background:var(--tint)}
+#startAI{display:grid;gap:6px;margin:0 0 18px}
+.access{width:100%;padding:12px 11px;gap:11px;text-align:left;justify-content:start;font-weight:590;border-radius:13px;border:1px solid var(--line)}
+.access small{display:block;color:var(--label);font-size:11.5px;font-weight:430;margin-top:2px}
+.access span:first-child{background:var(--soft);padding:8px;border-radius:10px}
+.access span:last-child{margin-left:auto;color:var(--muted)}
+.access:first-child{background:var(--text);color:var(--bg);border-color:transparent}
+.access:first-child:hover:not(:disabled){background:var(--violet)}
+.access:first-child small,.access:first-child span:last-child{color:inherit;opacity:.8}
+.access:first-child span:first-child{background:#98989f30}
+.access span:last-child svg{width:15px}
+.intro{padding:12px 0 20px}
+.intro p{margin-bottom:16px}
+.quick{gap:6px}.quick button{padding:10px 12px;font-size:12.5px}
+#side.docked{width:clamp(365px,33.333vw,480px)}
+#chatDock{display:flex;flex:1;min-height:0;flex-direction:column}
+.dockNav{padding:4px 10px;display:flex;align-items:center;border-block:1px solid var(--line);background:var(--soft);flex:none}
+.dockNav svg{width:15px}
+#chatOrigin{font-size:12px;user-select:text;color:var(--label);flex:1;white-space:nowrap;overflow:auto;scrollbar-width:thin;text-align:center}
+#dockArea{display:grid;place-items:center;min-height:100px;flex:1}
+#dockError{padding:24px;line-height:1.6;color:var(--label);font-size:13px}
+#dockFooter{border-top:1px solid var(--line);padding:8px 14px 12px;flex:none}
+#dockFooter .row{gap:6px;color:var(--label);font-size:11px;min-height:26px}
+#dockFooter strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:41%}
+#dockFooter .row button{padding:4px;font-weight:550;color:var(--violet)}
+#reviewLine{display:flex;gap:8px;align-items:center;margin-top:5px}
+#reviewLine input{flex:1;padding:9px;background:var(--soft);border:1px solid var(--line);border-radius:9px;font-size:12px}
+#reviewLine input:focus{border-color:var(--purple)}
+#resultText{margin:0;max-height:min(125px,16vh);overflow:auto;user-select:text;white-space:pre-wrap;font:12px/1.5 Inter,sans-serif;overflow-wrap:anywhere}
+#chatReply .icon{height:25px;width:25px}
+#panel .siteGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0}
+.siteGrid button{display:flex;flex-direction:column;align-items:start;border:1px solid var(--line);padding:12px;border-radius:13px;font-weight:580}
+.siteGrid button small{font-weight:420;color:var(--muted);font-size:11px}
+.siteGrid button svg{color:var(--violet);width:16px;height:16px}
+#panel .setup{max-width:none;width:100%;padding:9px;font-weight:540}
+#panel .row{gap:8px}
+#panel .row button{flex:1}
+#panel .hint{padding:12px 13px;background:var(--tint);border-radius:12px;color:var(--violet)}
+#panel .ready{color:var(--green)}
+#panel .hot{color:var(--red)}
+#setupStatus{user-select:text;color:var(--label);font-size:12px;margin:5px 0}
+@media(max-height:760px){.spark{display:none}.intro{margin:0;padding-top:6px}.intro p{margin-bottom:10px}.access{padding:9px}.quick button{padding:8px 10px}#startAI{margin:0 0 10px}}
+@container (max-width:555px){.wordmark{font-size:38px}}
+
+
+.shareNow{padding:4px 9px;background:var(--tint);color:var(--violet);font-size:11.5px;font-weight:590;white-space:nowrap}
+.shareNow.off{color:var(--red);border:1px solid var(--line);background:var(--bg)}
+#location{min-width:0}
+@media(max-width:950px){#aiToggle{font-size:0;gap:0;padding:0 8px}.toolbar{padding-inline:6px;gap:1px}.toolbar>.icon{width:29px}.divider{margin:0 3px}}
+

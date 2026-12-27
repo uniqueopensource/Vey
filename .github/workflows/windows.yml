@@ -1,7 +1,7 @@
 name: Windows verification
 on:
   push:
-    branches: [main, 'ship/v*']
+    branches: [main, 'ship/v*', 'verify/ub-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Verify optional ChatGPT component without signing in
+        run: node tests/component.cjs
       - name: Compile, run tests and verify Windows package
         shell: pwsh
         run: |
@@ -25,21 +27,29 @@ jobs:
             choco install nsis --yes --no-progress
             if ($LASTEXITCODE) { throw 'NSIS unavailable' }
           }
+          $env:VEY_SHOTS = Join-Path $env:RUNNER_TEMP 'ub-shots'
+          New-Item -ItemType Directory -Path $env:VEY_SHOTS
           .\Build-Windows.ps1 -Makensis $nsis
           if (Test-Path .\tests\installed.ps1) { .\tests\installed.ps1 }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Vey-Windows
+          name: U-Browser-UI
+          path: ${{ runner.temp }}/ub-shots/
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: U-Browser-Windows
           path: |
-            out/Vey-Setup.exe
-            out/Vey-Portable.zip
+            out/U-Browser-Setup.exe
+            out/U-Browser-Portable.zip
             out/vey-mcp.exe
             out/SHA256SUMS.txt
             out/benchmark.json
             out/*.nupkg
             out/*.mcpb
             out/*.tgz
-            out/vey.json
+            out/u-browser.json
           if-no-files-found: error
           retention-days: 5
   distribute:
@@ -56,7 +66,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Vey-Windows
+          name: U-Browser-Windows
           path: out
       - name: Publish verified Windows artifacts
         env:
@@ -80,7 +90,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Vey-Windows
+          name: U-Browser-Windows
           path: out
       - name: Distribute connector
         env:
