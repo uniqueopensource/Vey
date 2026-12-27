@@ -23,14 +23,14 @@ function readStore(file){
 }
 function plainURL(s){const u=url(s);if(!u)return '';u.hash='';return u.href}
 function downloadUrl(s){return brief(s)||'https://download.invalid/'}
-const methods=['vey_tabs','vey_open','vey_search','vey_read','vey_act','vey_verify','vey_history','vey_close'];
+const methods=['vey_tabs','vey_steps','vey_run','vey_read_many','vey_open','vey_search','vey_read','vey_act','vey_verify','vey_history','vey_close'];
 class Vey{
   constructor(dir){
     this.dir=dir;this.store=path.join(dir,'state.json');this.data=readStore(this.store);
     this.tabs=[];this.closed=[];this.chosen='';this.top=88;this.side=0;this.modal=false;this.exiting=false;
     this.files=new Map();this.activity=[];this.provider=null;this.runController=null;this.epoch=0;this.busy=new Set();this.notices=[];
     this.conn=makeBridge(dir,(n,a)=>this.tool(n,a,'mcp'));
-    this.mcpPath=path.join(app.isPackaged?path.dirname(process.execPath):path.resolve(__dirname,'../../build'),process.platform==='win32'?'vey-mcp.exe':'vey-mcp');
+    this.mcpPath=(!app.isPackaged&&process.env.VEY_MCP)||path.join(app.isPackaged?path.dirname(process.execPath):path.resolve(__dirname,'../../build'),process.platform==='win32'?'vey-mcp.exe':'vey-mcp');
     this.conn.stop();
     for(const item of this.data.downloads)if(['starting','progressing','paused'].includes(item.state))item.state='interrupted';
   }
@@ -313,6 +313,20 @@ class Vey{
     }catch{throw Error('The page changed or did not respond. Check it before trying again.')}
     finally{clearTimeout(timer)}
   }
+  compile(input){
+    // Only the bundled executable may run. User data travels through stdin.
+    return new Promise((resolve,reject)=>{
+      const child=require('node:child_process').execFile(this.mcpPath,['--compile'],{windowsHide:true,timeout:5000,maxBuffer:256000},(err,out)=>{
+        if(err)return reject(Error('The Rust command engine is unavailable. Reinstall Vey.'));
+        try{
+          const data=JSON.parse(out);
+          if(data.error)reject(Error(data.error));else resolve(data);
+        }catch{reject(Error('Unexpected response from the command engine.'))}
+      });
+      child.stdin.on('error',()=>reject(Error('Command engine stopped.')));
+      child.stdin.end(JSON.stringify(input)+'\n');
+    });
+  }
   async tool(name,a,owner){
     const epoch=this.epoch,check=()=>{if(this.exiting||epoch!==this.epoch||owner==='mcp'&&!this.conn.active)throw Error('Stopped or disconnected.')};
     check();
@@ -320,6 +334,15 @@ class Vey{
     const owned=()=>this.tabs.filter(t=>t.owner===owner);
     const summary=t=>({tab:t.id,title:t.title,url:brief(t.url),loading:t.loading,error:t.error||undefined});
     if(name==='vey_tabs')return owned().map(summary);
+    if(name==='vey_read_many'){
+      const ids=a.tabs;
+      if(!Array.isArray(ids)||!ids.length||ids.length>6||new Set(ids).size!==ids.length||!ids.every(id=>owned().some(t=>t.id===id)))throw Error('Choose one to six different, accessible AI tabs.');
+      const results=await Promise.all(ids.map(async tab=>{
+        try{return {tab,...await this.tool('vey_read',{tab,view:a.view||'headings',offset:a.offset,filter:a.filter},owner)}}
+        catch(e){return {tab,error:cut(e.message)}}
+      }));
+      check();return results;
+    }
     if(name==='vey_open'||name==='vey_search'){
       if(name==='vey_search'&&(!a.query||typeof a.query!=='string'))throw Error('Enter search terms.');
       const urls=name==='vey_search'?[search(a.query,this.data.settings.engine)]:a.urls;
@@ -343,7 +366,11 @@ class Vey{
       await this.ready(t,epoch);check();
       const rev=t.rev;
       if(name==='vey_read'){
-        const data=await this.inspect(t,{mode:'read',filter:cut(a.filter,250),offset:Math.min(699,Math.max(0,a.offset|0)),diff:a.diff===true});
+        const view=a.view||'full';
+        if(!['compact','full','text','headings','controls'].includes(view))throw Error('Choose compact, full, text, headings or controls.');
+        if(a.diff&&(view!=='full'||a.offset||a.filter))throw Error('Changes require a full, unfiltered read at offset zero.');
+        if(a.offset!==undefined&&(!Number.isInteger(a.offset)||a.offset<0||a.offset>50000))throw Error('Read offset must be between 0 and 50000.');
+        const data=await this.inspect(t,{mode:'read',view,filter:cut(a.filter,250),offset:a.offset||0,diff:a.diff===true});
         check();if(t.rev!==rev)throw Error('Page changed. Read again.');
         this.log((owner==='mcp'?'MCP':'Assistant')+' read '+siteName(t.url));return data;
       }
@@ -356,7 +383,16 @@ class Vey{
           await delay(300);
         }
       }
-      const actions=validateOps(a.actions);
+      let raw=a.actions;
+      if(name==='vey_run'||name==='vey_steps'){
+        const {steps}=name==='vey_run'?await this.compile({tab:t.id,code:a.code,targets:a.targets,values:a.values}):a;
+        check();
+        if(!Array.isArray(steps)||steps.length<1||steps.length>9||!steps.every(x=>x&&typeof x.label==='string'&&x.label.length<=140))throw Error('Invalid label sequence.');
+        const resolved=await this.inspect(t,{mode:'resolve',steps});
+        if(resolved.error)throw Error(resolved.error);
+        raw=resolved;
+      }
+      const actions=validateOps(raw);
       const plan=await this.inspect(t,{mode:'plan',actions});
       if(plan.error)throw Error(plan.error);
       check();
@@ -389,6 +425,29 @@ class Vey{
       const data=await this.tool('vey_open',{urls:parts.map(p=>address(p))},'assistant');
       return 'Opened '+data.length+' AI '+(data.length===1?'tab.':'tabs.');
     }
+    if(/^\/?patterns\s/i.test(q)){
+      const choices=await this.compile({find:q.replace(/^\/?patterns\s+/i,'')});
+      return choices.map(o=>o.code+'  ·  '+o.steps.join(' → ')).join('\n');
+    }
+    if(/^\/do(?:\s|$)/i.test(q)){
+      if(t?.owner!=='assistant')throw Error('Open the site in a built-in AI tab before running a form command.');
+      const rev=t.rev,epoch=this.epoch;
+      const steps=await this.compile({tab:t.id,line:q.slice(3).trim()});
+      if(rev!==t.rev||this.epoch!==epoch||this.current!==t)throw Error('Stopped or changed tab.');
+      const result=await this.tool('vey_steps',steps,'assistant');
+      return result.applied.length+' actions applied. '+(result.stopped||'Check the page for the result.');
+    }
+    if(/^\/?(compare|headings)$/i.test(q)){
+      const tabs=/compare/i.test(q)?this.tabs.filter(x=>x.owner==='assistant'&&x.url).slice(0,6):[t];
+      if(!tabs.length||!tabs[0]?.view)throw Error('Open a website in an AI tab first.');
+      const epoch=this.epoch;
+      const lines=await Promise.all(tabs.map(async x=>{
+        try{await this.ready(x,epoch);const data=await this.inspect(x,{mode:'read',view:'headings'});return data.url+'\n'+(data.headings.join('\n')||data.title||'No headings')}
+        catch{return siteName(x.url)+' · unavailable'}
+      }));
+      if(epoch!==this.epoch)throw Error('Stopped.');
+      return lines.join('\n\n');
+    }
     if(/^\/?tabs$/i.test(q))return this.tabs.map((v,i)=>(i+1)+'. '+v.title+' · '+siteName(v.url)).join('\n');
     if(/^\/?(read|links|controls)$/i.test(q)){
       if(!t?.view)throw Error('Open a website first, then run this command again.');
@@ -398,7 +457,7 @@ class Vey{
       if(/links/i.test(q))return r.controls.filter(v=>v.to).map(v=>(v.name||'Link')+'\n'+v.to).join('\n\n')||'No standard links in the first 75 page controls.';
       return r.controls.map(c=>c.role+' · '+(c.name||'(unlabelled)')).join('\n')||'No standard controls found.';
     }
-    if(/^\/?help$/i.test(q))return 'Quick tools run locally. Try these commands\n\nopen google.com, github.com\nsearch free developer tools\nread\nlinks\ncontrols\ntabs\n\nFor tasks in your own words, connect a model in Settings.';
+    if(/^\/?help$/i.test(q))return 'Quick tools run locally. Try these commands\n\nopen google.com, github.com\nsearch free developer tools\nread\nlinks\ncontrols\nheadings\ncompare\ntabs\n\nForms in AI tabs\npatterns fill choose press\n/do fill City = Delhi | press Search\n\nFor tasks in your own words, connect a model in Settings.';
     if(!this.provider)throw Error('Connect a model in Settings for natural-language tasks, or type help for local commands.');
     if(this.runController)throw Error('Another task is running.');
     this.runController=new AbortController();this.broadcast();

@@ -19,7 +19,7 @@ test('assistant policy allows standard HTTPS destinations only',()=>{
   assert.equal(agentURL('https://docs.example.com/path?q=1'),true);
 });
 test('tool names and schemas',()=>{
-  assert.equal(new Set(defs.map(d=>d.name)).size,8);
+  assert.equal(new Set(defs.map(d=>d.name)).size,11);
   for(const tool of defs){assert.equal(tool.inputSchema.type,'object');for(const key of tool.inputSchema.required)assert.ok(tool.inputSchema.properties[key])}
 });
 test('batch bounds, ordering and types',()=>{

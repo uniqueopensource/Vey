@@ -5,17 +5,17 @@ Unicode true
   !error "Set STAGE to the absolute path containing the Vey folder"
 !endif
 Name "Vey"
-OutFile "${STAGE}/Vey-Setup.exe"
+OutFile "${STAGE}\Vey-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\UniqueOSS\Vey"
 SetCompressor /SOLID zlib
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "UniqueOSS"
-VIProductVersion "0.1.0.0"
+VIProductVersion "0.1.1.0"
 VIAddVersionKey "ProductName" "Vey"
 VIAddVersionKey "CompanyName" "UniqueOSS"
-VIAddVersionKey "FileVersion" "0.1.0"
+VIAddVersionKey "FileVersion" "0.1.1"
 VIAddVersionKey "FileDescription" "Vey Browser Setup"
 VIAddVersionKey "LegalCopyright" "Copyright 2026 UniqueOSS"
 !define MUI_ICON "Vey.ico"
@@ -43,13 +43,13 @@ FunctionEnd
 Section
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File /r "${STAGE}/Vey/*"
+  File /r "${STAGE}\Vey\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Vey.lnk" "$INSTDIR\Vey.exe"
   CreateShortcut "$DESKTOP\Vey.lnk" "$INSTDIR\Vey.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayName" "Vey"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "Publisher" "UniqueOSS"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayVersion" "0.1.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayIcon" "$INSTDIR\Vey.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "NoModify" 1
@@ -65,7 +65,7 @@ Section "Uninstall"
   MessageBox MB_OK|MB_ICONEXCLAMATION "Close Vey before uninstalling."
   Abort
   doneCheck:
-  !include "${STAGE}/uninstall-files.nsh"
+  !include "${STAGE}\uninstall-files.nsh"
   Delete "$INSTDIR\Uninstall.exe"
   Delete "$SMPROGRAMS\Vey.lnk"
   Delete "$DESKTOP\Vey.lnk"

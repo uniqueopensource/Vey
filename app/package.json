@@ -1,5 +1,5 @@
 {
-  "name":"vey","productName":"Vey","version":"0.1.0",
+  "name":"vey","productName":"Vey","version":"0.1.1",
   "author":"UniqueOSS","license":"MIT",
   "description":"A Windows browser with direct controls for AI assistants",
   "main":"main.cjs"

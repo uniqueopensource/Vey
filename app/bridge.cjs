@@ -14,7 +14,7 @@ module.exports=function createBridge(dir,dispatch){
       let count=0;
       const local=http.createServer({requestTimeout:12000,headersTimeout:6000,maxHeaderSize:4096},async(req,res)=>{
         function send(status,obj){
-          if(!res.destroyed&&!res.headersSent){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'});res.end(JSON.stringify(obj))}
+          if(!res.destroyed&&!res.headersSent){const body=JSON.stringify(obj);res.writeHead(status,{'Content-Length':Buffer.byteLength(body),'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'});res.end(body)}
         }
         const auth=Buffer.from(req.headers.authorization||''),expected=Buffer.from('Bearer '+token);
         if(epoch!==here||req.method!=='POST'||req.url!=='/tools'||req.headers.origin||req.headers['sec-fetch-site']||req.headers.host!=='127.0.0.1:'+local.address().port||req.headers['content-type']!=='application/json'||auth.length!==expected.length||!crypto.timingSafeEqual(auth,expected))return send(403,{error:'Not authorized.'});

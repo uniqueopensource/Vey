@@ -92,12 +92,12 @@ function refresh(s){
     $('shortcuts').innerHTML=s.shortcuts.map((x,i)=>`<div class="pin"><button data-do="shortcut" data-i="${i}" title="${esc(x.url)}"><span class="tile">${logo(x.url)}</span><span class="name">${esc(x.title)}</span></button><button title="Remove ${esc(x.title)}" data-i="${i}" data-do="removePin" class="remove">${icon('x')}</button></div>`).join('')+(s.shortcuts.length<8?`<div class="pin"><button data-do="addPin" title="Add shortcut"><span class="tile add">${icon('plus')}</span><span class="name">Add</span></button></div>`:'');
   }
   $('modelButton').innerHTML=icon(s.provider?'bot':'zap')+'<span>'+esc(s.provider?.model||'Quick tools')+'</span>'+icon('chevron-down');
-  $('helper').textContent=s.provider?'Give me a task. I’ll work in separate tabs and ask before changing a page.':'Try a quick command, or connect an AI model to work across websites.';
+  $('helper').textContent=s.provider?'Give me a task. I’ll work in separate tabs and ask before changing a page.':'Read a page, compare tabs or fill a form. Type help for local commands.';
   $('privacy').textContent=s.provider?'Review actions before they run':'Quick tools run on this device';
   $('prompt').placeholder=s.provider?'Describe a task…':'Enter a command…';
   $('connect').innerHTML=(s.connector?'<i class="online"></i>':icon('plug'))+(s.connector?'MCP enabled':'Connect Claude or Codex')+icon('arrow-up-right');
   $('send').innerHTML=icon(s.running?'square':'arrow-up');$('send').title=s.running?'Stop task':'Run command';
-  const tips=active.url?[['scan-text','Read this page','read'],['link-2','List page links','links'],['list-checks','Show page controls','controls']]:[['layers','Open multiple sites','open '],['search','Search the web','search '],['terminal','Explore quick commands','help']];
+  const tips=active.url?[['scan-text','Read this page','read'],['link-2','List page links','links'],['list-checks','Show page controls','controls'],['layers','Compare AI tabs','compare']]:[['layers','Open multiple sites','open '],['search','Search the web','search '],['terminal','Explore quick commands','help']];
   $('quick').innerHTML=tips.map(([n,title,q])=>`<button data-do="quick" data-q="${q}">${icon(n)}${title}${icon('arrow-up-right')}</button>`).join('');
   if(initial)show(which,true);
   else if(['activity','downloads','bookmarks','history','menu','connect','saved'].includes(which)&&document.activeElement?.id!=='filter')renderPanel();

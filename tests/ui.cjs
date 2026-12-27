@@ -7,7 +7,9 @@ const {Vey}=require('../app/browser.cjs');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'vey-test-'));
 const dir=path.join(root,'Vey');fs.mkdirSync(dir);
 app.setPath('userData',dir);let v,passed=0;
-const ok=(cond,name)=>{assert.ok(cond,name);console.log('OK',++passed,name)};
+let timings=null;
+function report(s){if(process.env.VEY_UI_REPORT)fs.writeFileSync(process.env.VEY_UI_REPORT,JSON.stringify({passed,timings,...s},null,2))}
+const ok=(cond,name)=>{assert.ok(cond,name);console.log('OK',++passed,name);report({last:name})};
 const mock=s=>new Response('<!doctype html><meta charset="utf-8"><title>Vey fixture</title><h1>Demo '+s+'</h1><p>Test content</p><label>Product name <input name="product"></label><label>Type <select><option>A</option><option>B</option></select></label><label>Accept <input type="checkbox"></label><input type="password" placeholder="Password"><input placeholder="One time code"><button id="show" onclick="this.textContent=\'Done\';document.querySelector(\'p\').textContent=\'Recorded\'">Save draft</button><button onclick="this.remove()">Remove</button><a href="https://fixture.org/more">View more</a><div id="extra"></div>',{headers:{'content-type':'text/html;charset=utf-8'}});
 async function run(){
   await app.whenReady();Menu.setApplicationMenu(null);
@@ -69,6 +71,19 @@ async function run(){
   const tab=result[0].tab,ai=v.tabs.find(t=>t.id===tab);
   const pages=await Promise.all(result.map(r=>tool('read',{tab:r.tab})));
   ok(pages.every((p,i)=>p.text.includes('Demo /'+'abc'[i])),'read all three tabs directly');
+  const ids=result.map(r=>r.tab);
+  const heads=await tool('read_many',{tabs:ids});
+  ok(heads.every((p,i)=>p.headings[0]==='Demo /'+'abc'[i]&&!p.text&&!p.controls),'focused parallel heading reads');
+  await assert.rejects(tool('read_many',{tabs:[personal.id]}));
+  await assert.rejects(tool('read_many',{tabs:[tab,tab]}));
+  await assert.rejects(tool('read',{tab,view:'compact',diff:true}));
+  ok(true,'personal tabs, repeated IDs and incompatible diff options rejected');
+  const fields=await tool('read',{tab,view:'controls',filter:'Product'});
+  ok(fields.controls.length===1&&!('text' in fields),'filtered control read omits text');
+  const onlyText=await tool('read',{tab,view:'text',filter:'Test content'});
+  ok(onlyText.text==='Test content'&&!onlyText.controls,'filtered text without controls');
+  const small=await tool('read',{tab,view:'compact'});
+  ok(small.controls.length<=12&&small.text.includes('Demo /a'),'compact page view');
   const snap=pages[0];console.log('snapshot',snap);
   ok(!snap.controls.some(e=>/password|one time code/i.test(e.name)),'credential controls excluded');
   const ref=name=>snap.controls.find(e=>e.name.startsWith(name)).ref;
@@ -82,6 +97,27 @@ async function run(){
   ok((await tool('verify',{tab,text:'Recorded'})).matched,'postcondition matched');
   const changes=await tool('read',{tab,diff:true});ok(changes.diff&&changes.text.includes('Recorded')&&!changes.text.includes('Demo'),'incremental changes');
   await assert.rejects(tool('act',{tab,actions:[batch[3]]}));ok(true,'stale changed label rejected');
+  const command={tab,code:'fcna',targets:['Product name','Type','Accept','Done'],values:['New','A']};
+  await assert.rejects(tool('run',{...command,code:'a',targets:['Password'],values:[]}),/label/);
+  await ai.view.webContents.executeJavaScript('document.getElementById("extra").innerHTML="<button>Done</button>"');
+  await assert.rejects(tool('run',command),/Ambiguous/);
+  ok(true,'protected and ambiguous labels stop before applying edits');
+  await ai.view.webContents.executeJavaScript('document.getElementById("extra").innerHTML=""');
+  v.confirm=async()=>false;
+  await assert.rejects(tool('run',command),/declined/);
+  ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Vey"'),'Rust plans require review');
+  v.confirm=async()=>true;
+  const speeds=[];
+  for(let i=0;i<24;i++){
+    const start=performance.now();
+    const response=await tool('run',{...command,code:i%2?'fcna':'fcya',values:['Value'+i,i%2?'A':'B']});
+    const elapsed=performance.now()-start;
+    assert.equal(response.applied.length,4);if(i>2)speeds.push(elapsed);
+  }
+  speeds.sort((a,b)=>a-b);
+  timings={samples:speeds.length,medianMs:+speeds[10].toFixed(2),p95Ms:+speeds[19].toFixed(2),maxMs:+speeds[20].toFixed(2),scope:'Local fixture, fresh Rust compiler process, label resolution and four page actions. Review approved by the test harness. Excludes page load, human response and inference.'};
+  console.log('Form benchmark',JSON.stringify(timings));
+  ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Value23" && document.querySelector("select").value==="A" && !document.querySelector("[type=checkbox]").checked'),'repeated Rust form commands produce expected state');
   const query=await tool('read',{tab,filter:'View more'});ok(query.controls.length===1,'filtered snapshot');
   await tool('act',{tab,actions:[{op:'activate',ref:query.controls[0].ref}]});
   await sleep(350);
@@ -97,6 +133,12 @@ async function run(){
   await v.ready(v.current,v.epoch);
   const text=await v.command('task',{text:'read'});
   ok(text.includes('Demo /private'),'local read works without AI account');
+  const comp=await v.command('task',{text:'compare'});
+  ok(comp.includes('\nDemo /private'),'compare built-in tabs locally');
+  const pat=await v.command('task',{text:'patterns fill choose check press'});
+  ok(pat.includes('fcya'),'Rust command discovery');
+  const local=await v.command('task',{text:'/do fill Product name = Hello | press Save draft'});
+  ok(local.includes('2 actions')&&await v.current.view.webContents.executeJavaScript('document.querySelector("p").innerText==="Recorded"'),'local keyboard command fills and presses');
   const links=await v.command('task',{text:'links'});
   ok(links.includes('fixture.org/more'),'local links command');
   ok(!(await tool('tabs')).some(x=>x.tab===v.current.id),'separate built-in and external tools');
@@ -109,7 +151,7 @@ async function run(){
       const payload=JSON.parse(JSON.parse(opts.body).messages[1].content);
       assert.equal(payload.tabs.length,1);
       if(++rounds===1)return Response.json({message:{content:JSON.stringify({tool:'read',args:{tab:payload.tabs[0].tab}})}});
-      assert.match(payload.recent[0].result,/Test content/);
+      assert.match(payload.recent[0].result.text,/Recorded/);
       return Response.json({message:{content:JSON.stringify({answer:'The heading is Demo /private.'})}});
     };
     const response=await v.command('task',{text:'Open the current tab and tell me the heading'});
@@ -129,14 +171,19 @@ async function run(){
   ok(!v.provider,'disconnect clears model');
   const file=process.env.VEY_MCP;
   if(file){
-    const bridge=spawn(file,[],{env:{...process.env,XDG_CONFIG_HOME:root,APPDATA:root}});let stdout='';
+    const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>k.toUpperCase()!=='APPDATA'));const bridge=spawn(file,[],{env:{...env,XDG_CONFIG_HOME:root,APPDATA:root}});let stdout='';
     bridge.stdout.on('data',b=>stdout+=b);
     const exit=new Promise((resolve,reject)=>{bridge.on('error',reject);bridge.on('close',resolve)});
     for(const [i,method] of ['initialize','tools/list','tools/call','server/discover'].entries())bridge.stdin.write(JSON.stringify({jsonrpc:'2.0',id:i,method,params:{protocolVersion:'2025-11-25',name:'vey_tabs',arguments:{}}})+'\n');
+    for(const [id,name,args] of [[4,'vey_run',{tab:ids[1],code:'fa',targets:['Product name','Save draft'],values:['Desk']}],[5,'vey_verify',{tab:ids[1],text:'Recorded',timeoutMs:0}],[6,'vey_read_many',{tabs:ids}]]){
+      bridge.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}})+'\n');
+    }
     bridge.stdin.end();assert.equal(await exit,0);
     const answers=stdout.trim().split('\n').map(x=>JSON.parse(x).result);
-    ok(answers[1].tools.length===8&&answers[3].supportedVersions.includes('2026-07-28'),'stdio discovery and tool schemas');
+    ok(answers[1].tools.length===11&&answers[3].supportedVersions.includes('2026-07-28'),'stdio discovery and tool schemas');
     ok(JSON.parse(answers[2].content[0].text).length===3,'real stdio → browser → tool result');
+    ok(JSON.parse(answers[4].content[0].text).applied.length===2&&JSON.parse(answers[5].content[0].text).matched,'real MCP batch and postcondition');
+    ok(JSON.parse(answers[6].content[0].text).length===3,'real parallel MCP read');
   }
   const port=JSON.parse(fs.readFileSync(path.join(dir,'bridge.json'))).port;
   const resp=await fetch('http://127.0.0.1:'+port+'/tools',{method:'POST',body:'{}'});
@@ -155,6 +202,6 @@ async function run(){
   await v.command('clearData',{});
   ok(v.tabs.length===1&&!v.current.url&&!v.data.history.length&&v.data.bookmarks.length===1,'clear browsing data retains bookmarks');
   ok(errors.length===0,'no renderer console errors');
-  console.log('PASS',passed);v.shutdown();app.exit(0);
+  report({complete:true});console.log('PASS',passed);v.shutdown();app.exit(0);
 }
-run().catch(e=>{console.error(e);if(v?.window)v.shutdown();app.exit(1)});
+run().catch(e=>{report({error:String(e.stack||e)});console.error(e);if(v?.window)v.shutdown();app.exit(1)});

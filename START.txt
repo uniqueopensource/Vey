@@ -2,7 +2,7 @@ VEY  /  UniqueOSS
 Windows x64
 
 Open Vey.exe. The browser includes Chromium and does not need a separate
-installation of Node, Go, Chrome or a browser extension.
+installation of Node, Rust, Chrome or a browser extension.
 
 GET STARTED
 
@@ -11,11 +11,17 @@ Select Assistant in the toolbar to run a local command. Try these one at a time.
 
   open example.com, wikipedia.org
   read
+  headings
+  compare
+  patterns fill choose press
   links
   controls
   tabs
   search Windows keyboard shortcuts
   help
+
+In a built-in AI tab, try /do fill City = Delhi | press Search on a page
+with those exact labels. Review the values and destination before approval.
 
 The short commands work without an AI account. They still need an internet
 connection for websites. Read, links and controls inspect the selected page
@@ -61,8 +67,8 @@ Ctrl+Tab next tab       Ctrl+0 reset zoom     F11 full screen
 
 LIMITS OF THIS BUILD
 
-This unsigned Windows build needs native Windows testing. It has no automatic
-updater. Use a current, supported browser for sensitive work. Some Google
+This Windows build is unsigned. Updates require a new download.
+ Use a current, supported browser for sensitive work. Some Google
 sign-ins, streaming services, pop-ups, embedded frames and custom controls
 may not work. Chrome Sync and Chrome extensions are not included.
 

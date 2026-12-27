@@ -21,7 +21,7 @@ await asar.createPackage(path.join(base,'app'),archive);
 fs.copyFileSync(connector,path.join(target,'vey-mcp.exe'));
 fs.copyFileSync(path.join(base,'LICENSE'),path.join(target,'LICENSE-Vey.txt'));
 fs.copyFileSync(path.join(base,'START.txt'),path.join(target,'Start here.txt'));
-fs.copyFileSync(path.join(base,'pack','Go-LICENSE.txt'),path.join(target,'LICENSE-Go.txt'));
+fs.copyFileSync(path.join(base,'pack','Rust-LICENSES.txt'),path.join(target,'LICENSE-Rust.txt'));
 const hash=crypto.createHash('sha256').update(asar.getRawHeader(archive).headerString).digest('hex');
 const meta=[{file:'resources\\app.asar',alg:'SHA256',value:hash}];
 const appInfo=JSON.parse(fs.readFileSync(path.join(base,'app/package.json'),'utf8'));

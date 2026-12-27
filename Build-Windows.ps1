@@ -7,8 +7,8 @@ if (Test-Path -LiteralPath $OutputFolder) { throw "Please choose a new OutputFol
 $null = New-Item -Type Directory -Path $OutputFolder
 $work = Join-Path $OutputFolder "work"
 $null = New-Item -Type Directory -Path $work
-$oldGoOs = $env:GOOS
-$oldGoArch = $env:GOARCH
+$oldReport = $env:VEY_UI_REPORT
+$oldBench = $env:VEY_BENCH
 $oldMcp = $env:VEY_MCP
 function Assert-VeyExit([string]$Action) {
   if ($LASTEXITCODE -ne 0) { throw "$Action failed with exit $LASTEXITCODE." }
@@ -27,18 +27,34 @@ try {
   Assert-VeyExit "Package restore"
   node --test tests/logic.test.cjs
   Assert-VeyExit "Logic tests"
-  $env:GOOS="windows"
-  $env:GOARCH="amd64"
   Push-Location bridge
   try {
-    go test -buildvcs=false ./...
-    Assert-VeyExit "Bridge tests"
-    go build -buildvcs=false -trimpath -ldflags="-s -w" -o $bridge .
-    Assert-VeyExit "Bridge build"
+    cargo fmt --check
+    Assert-VeyExit "Rust format"
+    cargo clippy --locked --all-targets -- -D warnings
+    Assert-VeyExit "Rust lint"
+    cargo test --locked --release
+    Assert-VeyExit "Rust command and protocol tests"
+    cargo build --release --locked
+    Assert-VeyExit "Rust build"
+    Copy-Item -LiteralPath 'target\release\vey-mcp.exe' -Destination $bridge
   } finally { Pop-Location }
   $env:VEY_MCP=$bridge
-  $testProcess=Start-Process -FilePath (Join-Path $runtime "electron.exe") -WorkingDirectory $PSScriptRoot -ArgumentList "tests/ui.cjs" -PassThru -Wait
-  if ($testProcess.ExitCode -ne 0) { throw "UI tests failed." }
+  $env:VEY_UI_REPORT=Join-Path $work 'ui.json'
+  $env:VEY_BENCH=Join-Path $OutputFolder 'benchmark.json'
+  foreach ($suite in @('ui','benchmark')) {
+    $testProcess=Start-Process -FilePath (Join-Path $runtime 'electron.exe') -WorkingDirectory $PSScriptRoot -ArgumentList "tests/$suite.cjs" -PassThru
+    if (!$testProcess.WaitForExit(125000)) { $testProcess.Kill($true); throw "$suite timed out." }
+    $file=if ($suite -eq 'ui') { $env:VEY_UI_REPORT } else { $env:VEY_BENCH }
+    $report=Get-Content -Raw -LiteralPath $file
+    Write-Host $report
+    if ($testProcess.ExitCode -ne 0) { throw "$suite failed." }
+  }
+  $ui=Get-Content -Raw $env:VEY_UI_REPORT | ConvertFrom-Json
+  $data=Get-Content -Raw $env:VEY_BENCH | ConvertFrom-Json
+  if (!$ui.complete -or $ui.passed -lt 62 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
+  $data | Add-Member -NotePropertyName form -NotePropertyValue $ui.timings
+  $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
   node pack/build.mjs $runtime $target $bridge
   Assert-VeyExit "App build"
   node pack/verify.mjs $target
@@ -47,8 +63,8 @@ try {
   Assert-VeyExit "Installer build"
   Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutputFolder "Vey-Setup.exe")
 } finally {
-  $env:GOOS=$oldGoOs
-  $env:GOARCH=$oldGoArch
+  $env:VEY_UI_REPORT=$oldReport
+  $env:VEY_BENCH=$oldBench
   $env:VEY_MCP=$oldMcp
   Pop-Location
 }
