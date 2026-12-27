@@ -47,8 +47,18 @@ jobs:
           '{"network":{"downloader":"wininet"}}' | Set-Content -LiteralPath $prefs -Encoding utf8NoBOM
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifest installation unavailable.' }
-          $process=Start-Process -FilePath winget -ArgumentList 'install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity' -PassThru -NoNewWindow -RedirectStandardOutput result.txt -RedirectStandardError errors.txt
-          $finished=$process.WaitForExit(180000)
+          $process=Start-Process -FilePath winget -ArgumentList 'install --manifest manifests/u/UniqueOSS/Vey/0.1.1 --silent --disable-interactivity --verbose-logs' -PassThru -NoNewWindow -RedirectStandardOutput result.txt -RedirectStandardError errors.txt
+          $finished=$process.WaitForExit(55000)
+          if (!$finished) {
+            Get-Content result.txt -Tail 8
+            Get-Process -Name '*Vey*','winget' -ErrorAction SilentlyContinue | Select-Object ProcessName,MainWindowTitle,Responding | Format-List
+            Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $process.Id -and $_.Name -like '*Vey*' } | Select-Object Name,CommandLine | Format-List
+            $path=Join-Path (Split-Path $prefs) 'DiagOutputDir'
+            $log=Get-ChildItem $path -Filter 'WinGet-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($log) { Get-Content $log.FullName -Tail 50 | Select-String 'Installer args|Installer arguments|ShellExecute|Starting installer|Install process|Installing package|Generating installer|Launching|Installer path|ExecuteInstaller' }
+            if (Test-Path "$env:LOCALAPPDATA\Programs\UniqueOSS\Vey\Vey.exe") { Write-Host 'Vey.exe has been installed.' }
+            $finished=$process.WaitForExit(20000)
+          }
           if (!$finished) { $process.Kill($true) }
           Get-Content result.txt -Tail 8
           Get-Content errors.txt -Tail 6
