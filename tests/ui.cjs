@@ -51,6 +51,9 @@ async function run(){
   await click('[data-do=connect]');await shot('connect');
   await click('[data-pref=connector]');await sleep(180);
   ok(v.conn.active&&fs.existsSync(path.join(dir,'bridge.json')),'enable local connector from UI');
+  await click('details:has(#pluginStatus) summary');await click('[data-do=preparePlugin]');
+  const generated=JSON.parse(fs.readFileSync(path.join(dir,'u-browser-plugin/plugins/u-browser/.mcp.json'),'utf8'));
+  ok(generated.mcpServers['u-browser'].command===v.mcpPath&&await js('document.querySelector("#pluginCode").textContent.includes("codex plugin add u-browser@uniqueoss-browser")'),'local plugin points to this installation and exposes setup commands');
   await click('[data-do=hide]');await click('[data-do=new]');
   ok(v.tabs.length===2,'new tab');
   await js('document.querySelector("#url").value="https://fixture.org/private";document.querySelector("#location").requestSubmit()');

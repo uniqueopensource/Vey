@@ -7,6 +7,7 @@ Install **U-Browser-Setup.exe** or extract **U-Browser-Portable.zip** and run **
 - Press **Ctrl+I** and try `scan example.com, wikipedia.org` without a model account. A single request can read up to 24 pages with six active workers.
 - To work in an existing login, sign in yourself in a personal tab. Choose **Share tab** and select the in-browser assistant or connected MCP clients. Review changes before they run. Stop sharing at any time.
 - Use **Sign in with ChatGPT** to connect through the optional OpenAI Codex component. For Claude, select **Claude & other models** with an Anthropic API key or use a compatible desktop client with **U-Browser.mcpb**.
+- For Codex CLI, open **Connect a desktop assistant**, enable the connector and choose **Local plugin for Codex** to generate a plugin for this installation.
 - Use **Ctrl+Shift+I** to open a chat website alongside a page. A web chat alone has no control over your tabs.
 - The Rust controller reuses a running process for repeated form commands. It supports batches across up to six tabs, plain-text editors and checks for text that appears after an action.
 

@@ -560,6 +560,9 @@ class Vey{
       case 'chatCommand':return chats.runCommand(this,a);
       case 'chatGuide':clipboard.writeText(chats.instructions);return;
       case 'clientSetup':return chats.clientSetup(a.client,this.mcpPath);
+      case 'preparePlugin':
+        if(!this.conn.active)throw Error('Enable the local connector first.');
+        return require('./plugin.cjs').preparePlugin(this.dir,this.mcpPath);
       case 'clearChats':
         if(await this.confirm('Clear chat website data?', 'Close the chat panel and remove its local site data and sign-ins. Your provider’s online history and Codex sign-in are separate.','Clear'))await this.dock.clear();
         return;

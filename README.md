@@ -72,6 +72,13 @@ The bookmark button saves a task as local plain text after confirmation. Load it
 2. Select your client and copy the generated settings for your installation. Add `vey-mcp.exe` as a local stdio server with no arguments. In clients that use JSON, merge the `u-browser` entry into the existing `mcpServers` object. Paths with spaces are supported.
 3. Run **Test local connection**, then restart or reconnect the client. Leave U Browser open. Ask it to list U Browser tabs, open `https://example.com` in U Browser and return the visible heading.
 
+**Local plugin for Codex** is an alternative to configuring the server manually. With the connector enabled, pick ChatGPT Desktop or Codex CLI and expand **Local plugin for Codex**. Click **Prepare local plugin**, review the two commands and run them in PowerShell with Codex CLI installed. The first adds a local marketplace in your U Browser profile. The second installs `u-browser@uniqueoss-browser`. Restart your client. Using both methods at once can expose duplicate tools. If you move the portable browser, regenerate the plugin and reinstall it. Use the following commands to remove the plugin and its local marketplace.
+
+```powershell
+codex plugin remove u-browser@uniqueoss-browser
+codex plugin marketplace remove uniqueoss-browser
+```
+
 The bridge is included in both browser downloads. For clients that support a local bundle, install [U-Browser.mcpb](https://github.com/uniqueopensource/Vey/releases/download/v0.2.0/U-Browser.mcpb).
 
 | Connector distribution | Package |

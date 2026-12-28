@@ -261,4 +261,6 @@ dialog .row{justify-content:end;gap:8px}
 .shareNow.off{color:var(--red);border:1px solid var(--line);background:var(--bg)}
 #location{min-width:0}
 @media(max-width:950px){#aiToggle{font-size:0;gap:0;padding:0 8px}.toolbar{padding-inline:6px;gap:1px}.toolbar>.icon{width:29px}.divider{margin:0 3px}}
-
+details:has(#pluginStatus){margin:14px 0;font-size:13px;line-height:1.55}
+details:has(#pluginStatus) summary{font-weight:600;cursor:pointer}
+#pluginCode{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

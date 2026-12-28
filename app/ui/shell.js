@@ -208,6 +208,7 @@ function renderPanel(){
       (client==='claude'?block('Download desktop extension','bundle'):'')+
       '<code id="clientCode"></code>'+block(label,'copyClient','primary')+
       (state.connector?block('Test local connection','testClient'):'')+'<div id="setupStatus" role="status"></div>'+
+      (state.connector&&['chatgpt','codex'].includes(client)?'<details><summary>Local plugin for Codex</summary><p>Use this if you prefer a plugin to manual MCP setup. This creates a local folder in your U Browser profile. You install it separately using Codex CLI.</p>'+block('Prepare local plugin','preparePlugin')+'<div id="pluginStatus" hidden><p>Run both lines in PowerShell, then restart your local client. Use one setup method to avoid duplicate tools.</p><code id="pluginCode"></code>'+block('Copy PowerShell commands','copyPlugin')+'</div></details>':'')+
       '<p class="hint">Try “Use U Browser to open example.com and tell me the heading.” Keep U Browser running.</p>'+block('View activity','activity');
     const key=client;
     invoke('clientSetup',{client}).then(text=>{if($('clientCode')&&client===key)$('clientCode').textContent=text}).catch(e=>toast(e.message));
@@ -275,6 +276,12 @@ async function command(b){
     case 'copyResult':await invoke('copy',{text:$('resultText').textContent});return toast('Copied. Review before you paste.');
     case 'dismissResult':$('resultText').textContent='';$('chatReply').hidden=true;return size();
     case 'copyClient':await invoke('copy',{text:await invoke('clientSetup',{client})});return toast('Copied');
+    case 'preparePlugin':{
+      const result=await invoke('preparePlugin');
+      if($('pluginCode')){$('pluginCode').textContent=result.cmd;$('pluginStatus').hidden=false}
+      return;
+    }
+    case 'copyPlugin':await invoke('copy',{text:$('pluginCode').textContent});return toast('Copied. Review before running in PowerShell.');
     case 'testClient':{
       const el=$('setupStatus');el.textContent='Testing…';b.disabled=true;
       try{el.textContent=await invoke('checkConnector')}catch(e){el.textContent=e.message}finally{b.disabled=false}
