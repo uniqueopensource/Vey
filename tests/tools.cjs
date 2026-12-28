@@ -13,7 +13,7 @@ module.exports=async function tools(b,ok){
   const opened=t.view.webContents.isDevToolsOpened();
   t.view.webContents.closeDevTools();
   b.window.webContents.openDevTools({mode:'right'});await new Promise(r=>setTimeout(r,180));
-  global.log('DEV',opened,b.window.webContents.isDevToolsOpened(),JSON.stringify(t.view.webContents.getLastWebPreferences()),JSON.stringify(b.window.webContents.getLastWebPreferences()));b.window.webContents.closeDevTools();
+  global.log("DEV",opened,b.window.webContents.isDevToolsOpened());b.window.webContents.closeDevTools();
   for(const source of [true,false]){
     await b.command('reading',{source});
     const tab=b.current;

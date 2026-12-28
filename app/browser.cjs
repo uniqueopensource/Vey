@@ -158,6 +158,9 @@ class Vey{
     ses.on('will-download',onDownload);this.hooks.push([ses,onDownload]);
     ses.webRequest.onBeforeRequest((d,cb)=>{
       const main=d.resourceType==='mainFrame';
+      if(d.url.startsWith('devtools:')&&main)global.log('NAV',d.webContentsId,d.url.slice(0,85));
+      // Chromium serves the inspector in a dedicated WebContents.
+      if(!managed&&d.url.startsWith('devtools://devtools/')&&!this.tabs.some(tab=>tab.view?.webContents.id===d.webContentsId))return cb({});
       if(main&&d.url!=='about:blank'&&!(managed?agentURL(d.url):url(d.url)))return cb({cancel:true});
       if(managed&&/^https?:/i.test(d.url)&&!agentURL(d.url))return cb({cancel:true});
       cb({});
@@ -717,7 +720,7 @@ class Vey{
       case 'clearHistory':
         d.history=[];this.closed=[];break;
       case 'clearData':
-        if(!await this.confirm('Clear browsing data?','Codex sign-in is separate. Use Sign out in the model panel to remove it. This closes all tabs, signs you out of websites and removes cookies, saved sessions, cache, history, saved tasks and the download list. Bookmarks and files on disk are kept.','Clear data'))return;
+        if(!await this.confirm('Clear browsing data?','Codex sign-in is separate. Use Sign out in the model panel to remove it. This closes browser tabs, leaves local file tabs open, signs you out of websites and removes cookies, saved sessions, cache, history, saved tasks and the download list. Bookmarks and files on disk are kept.','Clear data'))return;
         this.stop();this.conn.stop();d.settings.connector=false;
         await this.dock.clear();await this.local.reset();this.event('resetChat');
         for(const v of [...this.tabs])if(!v.editor)this.close(v);

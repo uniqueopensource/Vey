@@ -55,6 +55,8 @@ module.exports=async function editTests(v,root,ok){
     ok(ocr.includes('LOCAL')&&ocr.includes('TEST'),'English OCR from bundled data');
     v.close(v.current);reader=dest;js=await launch('openEditor','pdf');
     ok(await js('pdfText(preview).then(p=>p.length===2&&p[0].includes("Local edits"))'),'reopen edited PDF after Save as');
+    ok(await js('(async()=>{const src=await takePages(pdfData,"2,1");return (await PDFDocument.load(src)).getPageCount()===2})()'),'reorder PDF pages by range');
+    ok(await js('(async()=>{const c=document.createElement("canvas");c.width=1200;c.height=1000;const x=c.getContext("2d"),pixels=x.createImageData(c.width,c.height);for(let i=0;i<pixels.data.length;i+=4){pixels.data[i]=(i*17)%241;pixels.data[i+1]=(i>>6)%255;pixels.data[i+2]=Math.floor(256*Math.random());pixels.data[i+3]=255}x.putImageData(pixels,0,0);const doc=await PDFDocument.create(),img=await doc.embedPng(await bitmap(c,"png"));doc.addPage([600,500]).drawImage(img,{x:0,y:0,width:600,height:500});await setPDF(await doc.save(),false);const reduced=await convert("compress");return reduced.length<pdfData.length&&(await PDFDocument.load(reduced)).getPageCount()===1})()'),'compression reduced image-heavy PDF and output reopened');
     v.close(v.current);
     js=await launch('newSheet','sheet');
     dest=path.join(root,'numbers.xlsx');
