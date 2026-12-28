@@ -1,0 +1,50 @@
+name: U Browser upgrade and public download checks
+on:
+  push:
+    branches: ['verify/upgrade-v0.2.0', 'verify/download-v0.2.0']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    if: github.ref_name == 'verify/upgrade-v0.2.0'
+    runs-on: windows-2025
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: U-Browser-Windows
+          github-token: ${{ github.token }}
+          run-id: 52204126019
+          path: out
+      - name: Check the upgrade path and retained local data
+        shell: pwsh
+        run: ./tests/upgrade.ps1
+  scoop:
+    if: github.ref_name == 'verify/download-v0.2.0'
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ScoopInstaller/Scoop
+          ref: fdd8f6a77e42e9650a53b0a6f033b92f263e6dc5
+          path: scoop/apps/scoop/current
+          persist-credentials: false
+      - name: Install published Scoop build on disposable Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable VM required.' }
+          $env:SCOOP="$PWD\scoop"
+          New-Item -ItemType Directory -Path "$env:SCOOP\shims","$env:SCOOP\buckets","$env:SCOOP\cache" | Out-Null
+          & "$env:SCOOP\apps\scoop\current\bin\scoop.ps1" install https://github.com/uniqueopensource/Vey/releases/download/v0.2.0/u-browser.json
+          if ($LASTEXITCODE) { throw 'Scoop install failed.' }
+          . ./tests/window.ps1
+          Test-VeyWindow "$env:SCOOP\apps\u-browser\current\UBrowser.exe"
