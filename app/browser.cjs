@@ -11,6 +11,7 @@ const Compiler=require('./embedded.cjs');
 const {Codex,release}=require('./codex.cjs');
 const {Library}=require('./models.cjs'),{LocalEngine}=require('./local.cjs');
 const vpn=require('./vpn.cjs');
+const pageMenu=require('./page-menu.cjs');
 const {primary}=require('./profiles.cjs');
 const {groupTabs,groupsFor,validGroup}=require('./groups.cjs');
 const chats=require('./portals.cjs'),Dock=require('./dock.cjs');
@@ -49,6 +50,7 @@ function downloadUrl(s){return brief(s)||'https://download.invalid/'}
 const methods=['vey_write_many','vey_scan','vey_tabs','vey_steps','vey_run','vey_read_many','vey_open','vey_search','vey_read','vey_act','vey_verify','vey_history','vey_close'];
 class Vey{
   constructor(dir,{profile=primary,manager,engine}={}){
+    this.driver=new (require('./webdriver.cjs').Driver)(this,prefs);
     this.profile=profile;this.manager=manager;this.private=!!profile.private;
     this.canConnect=profile.id==='default';this.hooks=[];
     this.partition=name=>this.private?profile.id+'-'+name.replace('persist:',''):this.canConnect?name:name+'-'+profile.id;
@@ -79,6 +81,7 @@ class Vey{
     this.dock=new Dock(this,prefs);
     const win=this.window,wc=win.webContents;
     wc.setWindowOpenHandler(()=>({action:'deny'}));
+    wc.on('context-menu',(_,p)=>{if(p.isEditable||p.selectionText)pageMenu.show(this,null,p,prefs)});
     wc.on('will-navigate',e=>e.preventDefault());
     wc.on('will-attach-webview',e=>e.preventDefault());
     wc.on('before-input-event',(e,key)=>this.keyboard(e,key));
@@ -117,7 +120,7 @@ class Vey{
     }catch{this.event('toast','Could not save changes. Check available disk space.')}
   }
   shutdown(){
-    this.exiting=true;this.compiler?.close();this.dock?.dispose();this.library?.pause();this.local.reset();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
+    this.exiting=true;this.driver.stop();this.compiler?.close();this.dock?.dispose();this.library?.pause();this.local.reset();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
     clearTimeout(this.timer);this.persist();
     for(const t of this.tabs)this.release(t);
     for(const item of this.files.values())try{item.cancel()}catch{}
@@ -187,7 +190,7 @@ class Vey{
   }
   publicTab(t){return {id:t.id,editor:!!t.editor,dirty:!!t.dirty,group:t.group?.id,result:t.result,owner:t.owner,shared:t.grant?.owner,title:t.title,url:t.url,loading:t.loading,error:t.error,audio:t.audio,muted:t.muted,zoom:t.zoom,back:t.back,forward:t.forward}}
   state(){
-    return {...this.data,profile:this.profile,profiles:this.private?[]:this.manager?.rows||[this.profile],canConnect:this.canConnect,library:this.library?.info(),groups:groupsFor(this.tabs),session:undefined,history:this.data.history.slice(0,200),tabs:this.tabs.map(t=>this.publicTab(t)),chosen:this.chosen,activity:this.activity,connector:this.conn.active,
+    return {...this.data,testOrigin:this.driver.origin,profile:this.profile,profiles:this.private?[]:this.manager?.rows||[this.profile],canConnect:this.canConnect,library:this.library?.info(),groups:groupsFor(this.tabs),session:undefined,history:this.data.history.slice(0,200),tabs:this.tabs.map(t=>this.publicTab(t)),chosen:this.chosen,activity:this.activity,connector:this.conn.active,
       dock:this.dock?.info(),chats:chats.sites,codex:this.codex.state,mcpPath:this.mcpPath,provider:this.provider?{provider:this.provider.provider,model:this.provider.model,id:this.provider.id,tools:this.provider.tools}:null,
       scanning:!!this.scanning,running:!!this.runController,maximized:this.live&&this.window.isMaximized(),version:require('./package.json').version};
   }
@@ -243,7 +246,7 @@ class Vey{
   }
   wire(t){
     const managed=t.owner!=='personal';
-    const view=new WebContentsView({webPreferences:{...prefs,session:this.partitions[t.owner],backgroundThrottling:!managed}});
+    const view=new WebContentsView({webPreferences:{...prefs,devTools:!managed,session:this.partitions[t.owner],backgroundThrottling:!managed}});
     view.setBackgroundColor('#ffffff');view.setVisible(false);this.window.contentView.addChildView(view);
     t.view=view;t.visible=false;
     const w=view.webContents,alive=()=>t.view===view&&!w.isDestroyed()&&!this.exiting;
@@ -297,15 +300,7 @@ class Vey{
     w.on('before-input-event',(e,k)=>this.keyboard(e,k));
     w.on('found-in-page',(_e,result)=>{if(t===this.current)this.event('found',{count:result.matches,index:result.activeMatchOrdinal})});
     w.on('context-menu',(_e,p)=>{
-      if(!alive()||t!==this.current)return;
-      const entries=[];
-      if(url(p.linkURL)){
-        entries.push({label:'Open link in new tab',click:()=>{if(this.tabs.length<120)this.add(p.linkURL,'personal',false)}},{label:'Copy link address',click:()=>clipboard.writeText(p.linkURL)},{type:'separator'});
-      }
-      if(p.isEditable)entries.push(...['undo','redo','cut','copy','paste','selectAll'].map(role=>({role})));
-      else if(p.selectionText)entries.push({role:'copy'},{label:'Search selection',click:()=>{if(this.tabs.length<120)this.command('visit',{query:true,text:p.selectionText,fresh:true}).catch(e=>this.event('toast',e.message))}});
-      else entries.push({label:'Back',enabled:!!t.back,click:()=>this.nav(t,'back')},{label:'Forward',enabled:!!t.forward,click:()=>this.nav(t,'forward')},{label:'Reload',click:()=>this.nav(t,'reload')});
-      Menu.buildFromTemplate(entries).popup({window:this.window});
+      if(alive()&&t===this.current)pageMenu.show(this,t,p,prefs);
     });
   }
   go(t,s){
@@ -355,6 +350,10 @@ class Vey{
     else if(key==='f5')action=()=>this.nav(t,'reload');
     else if(key==='f11')action=()=>this.window.setFullScreen(!this.window.isFullScreen());
     else if(key==='escape'&&this.window.isFullScreen())action=()=>this.window.setFullScreen(false);
+    if(t?.owner==='personal'&&t.view&&!t.editor){
+      if(key==='f12'||ctrl&&k.shift&&key==='i')action=()=>pageMenu.inspect(this,t);
+      if(ctrl&&key==='u'||k.alt&&k.shift&&key==='r')action=()=>pageMenu.readView(this,t,key==='u',prefs).catch(e=>this.event('toast',e.message));
+    }
     if(action){e.preventDefault();try{action()}catch(err){this.event('toast',err.message)}}
   }
   restore(){if(this.closed.length)this.add(this.closed.shift());else this.event('toast','No recently closed tabs.')}
@@ -371,7 +370,7 @@ class Vey{
   }
 
   stop(){
-    this.compiler?.close();this.epoch++;this.runController?.abort();
+    this.driver.stop();this.compiler?.close();this.epoch++;this.runController?.abort();
     for(const t of this.tabs){if(t.owner!=='personal'&&t.loading)this.nav(t,'stop');t.grant=null}
     this.log('Active tasks stopped');
   }
@@ -399,7 +398,7 @@ class Vey{
     }
   }
   async inspect(t,request){
-    if(!t.view||t.error||!url(t.view.webContents.getURL()))throw Error('No loaded page available.');
+    if(t.editor||!t.view||t.error||!url(t.view.webContents.getURL()))throw Error('No loaded page available.');
     if(t.owner!=='personal'&&!agentURL(t.view.webContents.getURL()))throw Error('Unsupported site.');
     const code='('+page.toString()+')('+JSON.stringify(request)+')';
     let timer;
@@ -597,6 +596,15 @@ class Vey{
     switch(cmd){
       case 'profile':return this.manager.command(a.op,a,this);
       case 'group':groupTabs(this,a);break;
+      case 'testStart':
+        if(this.private)throw Error('Open a normal profile for testing.');
+        return this.driver.start(a.origin);
+      case 'testURL':
+        if(!this.driver.endpoint)throw Error('Start a local test session first.');
+        clipboard.writeText(this.driver.endpoint);return;
+      case 'testStop':this.driver.stop();return;
+      case 'reading':return pageMenu.readView(this,t,!!a.source,prefs);
+      case 'inspect':return pageMenu.inspect(this,t);
       case 'editor':return require('./editor.cjs').open(this,a.kind,prefs);
       case 'state':return this.state();
       case 'testBrowser':return require('./check.cjs').check(this,prefs);

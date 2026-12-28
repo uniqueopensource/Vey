@@ -71,6 +71,7 @@ function renderDock(){
 }
 function refresh(s){
   if(!s?.tabs?.length)return;
+  const driverChanged=s.testOrigin!==state?.testOrigin;
   state=s;active=state.tabs.find(t=>t.id===s.chosen)||state.tabs[0];
   const initial=selected===undefined,changed=selected!==active.id,st=s.settings;
   selected=active.id;featureState(s,active,initial);
@@ -104,7 +105,7 @@ function refresh(s){
   $('shareNow').hidden=s.profile.private||!!active.shared||active.owner!=='personal'||!active.url.startsWith('https:')||!!active.error||!!active.loading;
   $('stopShare').hidden=!active.shared;
   if(active.shared){$('ownership').hidden=false;$('ownership').textContent=active.shared==='mcp'?'MCP':'AI';$('origin').title='This tab is shared'}
-  $('panic').hidden=!(s.connector||s.running||s.scanning||s.tabs.some(t=>t.shared));
+  $('panic').hidden=!(s.testOrigin||s.connector||s.running||s.scanning||s.tabs.some(t=>t.shared));
   $('shareRow').hidden=!(active.url.startsWith('https:')&&active.owner==='personal'&&(s.connector||s.provider));
   $('shareMcp').hidden=!s.connector;
   $('bridgeBadge').hidden=!s.connector;$('download').classList.toggle('running',s.downloads.some(x=>['progressing','paused','starting'].includes(x.state)));
@@ -128,7 +129,7 @@ function refresh(s){
   $('quick').innerHTML=tips.map(([n,title,q])=>`<button data-do="quick" data-q="${q}">${icon(n)}${title}${icon('arrow-up-right')}</button>`).join('');
   const mk=[s.codex,s.provider?.model].join('/'),ck=[s.connector,s.mcpPath].join('/');
   if(initial)show(which,true);
-  else if(which==='offline'||which==='profiles'&&changed||which==='groups'&&changed)renderPanel();
+  else if(which==='testing'&&driverChanged||which==='offline'||which==='profiles'&&changed||which==='groups'&&changed)renderPanel();
   else if(which==='models'&&lastModelKey!==mk||which==='connect'&&lastConnectorKey!==ck||which==='access'||which==='chats'&&changed)renderPanel();
   else if(['activity','downloads','bookmarks','history','menu','saved'].includes(which)&&document.activeElement?.id!=='filter')renderPanel();
   lastModelKey=mk;lastConnectorKey=ck;
@@ -157,7 +158,7 @@ function renderPanel(){
   const p=$('panel');p.hidden=which==='assistant'||which==='dock';if(p.hidden)return;
   let html='';
   if(which==='menu'){
-    html=group(item('globe','Profiles','profiles',esc(state.profile.name)),item('shield-check','New Incognito window','private','Ctrl+Shift+N'),item('layers','Group tabs','groups'),item('scan-text','File tools','files'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+group(item('plus','New tab','new','Ctrl+T'),item('rotate-ccw','Reopen closed tab','reopen','Ctrl+Shift+T'),item('scan-text','Find on page','find','Ctrl+F'),item('printer','Print page','print','Ctrl+P'))+
+    html=group(item('globe','Profiles','profiles',esc(state.profile.name)),item('shield-check','New Incognito window','private','Ctrl+Shift+N'),item('layers','Group tabs','groups'),item('scan-text','File tools','files'),item('terminal','Developer tools','testing'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+group(item('plus','New tab','new','Ctrl+T'),item('rotate-ccw','Reopen closed tab','reopen','Ctrl+Shift+T'),item('scan-text','Find on page','find','Ctrl+F'),item('printer','Print page','print','Ctrl+P'))+
       group(`<div class="pref">Zoom<div class="row">${btn('minus','zoomOut','Zoom out')}<button class="plain" data-do="resetZoom">${active.zoom}%</button>${btn('plus','zoomIn','Zoom in')}</div></div>`)+
       group(item('history','History','history','Ctrl+H'),item('bookmark','Bookmarks','bookmarks','Ctrl+B'),item('download','Downloads','downloads','Ctrl+J'))+group(item('sparkles','Assistant','assistant','Ctrl+I'),item('message-square-text','Chat websites','chats','Ctrl+Shift+I'),item('shield-check','Tab access','access'),item('list-checks','Saved tasks','saved'),item('layout-grid','Google apps','apps'),item('activity','Activity','activity'),item('settings','Settings','settings','Ctrl+,'));
   }
@@ -171,7 +172,7 @@ function renderPanel(){
     html='<p>Open a Google service in a personal tab. Some services may require a supported browser for sign-in.</p><div class="appGrid">'+apps.map(([label,url],i)=>'<button data-do="googleApp" data-i="'+i+'">'+(i<4?logo(url):'<span class="initial">'+label[0]+'</span>')+label+'</button>').join('')+'</div>';
   }
   if(which==='settings'){
-    html='<h3>Workspace</h3>'+group(item('globe','Profiles','profiles'),item('layers','Tab groups','groups'),item('scan-text','Offline file tools','files'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+
+    html='<h3>Workspace</h3>'+group(item('globe','Profiles','profiles'),item('layers','Tab groups','groups'),item('scan-text','Offline file tools','files'),item('terminal','Developer tools','testing'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+
       '<h3>Assistant</h3>'+group(item('bot','Offline models','offline'),item('terminal','Test browser controls','testBrowser'),item('message-square-text','Chat websites','chats'),item('bot','Choose a model','models',state.provider?'Set up':'Quick tools'),item('plug','Connect assistants','connect',state.connector?'On':'Off'),item('activity','Activity','activity'))+
       '<h3>Browser</h3>'+group(select('Search engine','engine',engines),item('palette','Appearance','appearance'),toggle('Restore personal tabs','remember'),toggle('Save browsing history','history'))+
       '<p>Restore up to 12 personal tabs. AI tabs use separate, temporary profiles.</p>'+block('Clear browsing data','clearData')+
@@ -266,6 +267,10 @@ async function command(b){
   const d=b.dataset,act=d.do,i=Number(d.i),id=b.closest('[data-id]')?.dataset.id;
   if(titles[act])return show(act);
   switch(act){
+    case 'inspect':show('');return send('inspect');
+    case 'source':case 'reader':show('');return send('reading',{source:act==='source'});
+    case 'testStop':await invoke('testStop');return show('testing',true);
+    case 'testURL':await invoke('testURL');return toast('Private Selenium URL copied. Paste it in your local test runner.');
     case 'profileOpen':case 'normalWindow':return send('profile',{op:'switch',id:id||'default'});
     case 'private':show('');return send('profile',{op:'private'});
     case 'googleLogin':show('');return send('visit',{text:'https://accounts.google.com/',fresh:true});
@@ -316,7 +321,7 @@ async function command(b){
     }
     case 'bundle':return send('visit',{text:'https://github.com/uniqueopensource/Vey/releases/download/v'+state.version+'/U-Browser.mcpb',fresh:true});
     case 'hide':return show('');
-    case 'halt':return state.connector?send('prefs',{connector:false}):send('stop');
+    case 'halt':if(state.testOrigin)await send('testStop');return state.connector?send('prefs',{connector:false}):send('stop');
     case 'share':case 'shareMcp':return send('share',{mcp:act==='shareMcp'});
     case 'close':case 'select':case 'mute':return send(act,{id});
     case 'back':case 'forward':case 'reload':return send('nav',{dir:act==='reload'&&active.loading?'stop':act});
@@ -373,6 +378,7 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   try{
     switch(e.target.id){
+      case 'startTesting':await invoke('testStart',{origin:$('testOrigin').value});show('testing',true);break;
       case 'newProfile':await invoke('profile',{op:e.submitter?.value||'create',name:$('profileName').value});show('profiles',true);break;
       case 'newVPN':await vpnRequest('vpnAdd',{name:$('vpnName').value.trim(),server:$('vpnHost').value.trim()});break;
       case 'refine':await invoke('visit',{engine:'u',query:true,text:$('refineText').value});break;
@@ -419,6 +425,12 @@ for(const el of document.querySelectorAll('[data-icon]')){el.innerHTML=icon(el.d
 window.vey.listen(({type,value})=>{
   if(type==='state')refresh(value);
   if(type==='resetChat'){$('messages').innerHTML='';$('intro').hidden=false;$('prompt').value=''}
+  if(type==='draft'){
+    if(value.kind==='chatgpt'&&state.provider?.provider!=='codex')show('models',true);else show('assistant',true);
+    $('prompt').value=(value.kind==='write'?'Help me write '+(value.text?'a revised version of this text. ':''):'')+value.text;
+    $('prompt').focus();
+    if(value.kind==='chatgpt'&&state.provider?.provider!=='codex')toast('Choose ChatGPT before sending your draft.');
+  }
   if(type==='clearDock'){$('reviewText').value='';$('resultText').textContent='';$('chatReply').hidden=true;if(which==='dock')show('chats',true)}
   if(type==='selectedCommand'){show('dock',true);$('reviewText').value=value;focus('reviewText')}
   if(type==='toast')toast(value);

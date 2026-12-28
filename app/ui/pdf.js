@@ -1,6 +1,7 @@
 'use strict';
 const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
-let preview,num=1,pdfData,pdfUndo=[],pdfFuture=[],drawing,renderLock;
+let preview,num=1,pdfData,pdfUndo=[],pdfFuture=[];
+const tasks=new WeakMap();
 const binary=d=>new Uint8Array(d);
 async function bitmap(canvas,kind='jpg',quality=.89){
   const mime=kind==='jpg'?'image/jpeg':'image/'+kind;
@@ -50,7 +51,7 @@ async function parsePDF(bytes){
   lib.GlobalWorkerOptions.workerSrc=new URL('./vendor/worker.mjs',location.href).href;
   const base=new URL('./vendor/',location.href).href;
   const task=lib.getDocument({data:bytes.slice(),isEvalSupported:false,stopAtErrors:false,maxImageSize:24000000,standardFontDataUrl:base+'standard_fonts/',cMapUrl:base+'cmaps/',cMapPacked:true,wasmUrl:base+'wasm/'});
-  try{return await task.promise}catch(e){await task.destroy();throw Error(e.name==='PasswordException'?'Open an unencrypted copy.':'This PDF could not be opened.')}
+  try{const doc=await task.promise;tasks.set(doc,task);return doc}catch(e){await task.destroy?.();throw Error(e.name==='PasswordException'?'Open an unencrypted copy.':'This PDF could not be opened.')}
 }
 async function pageImage(doc,index,zoom=1.65){
   const p=await doc.getPage(index),vp=p.getViewport({scale:1});
@@ -82,7 +83,7 @@ async function setPDF(bytes,saveUndo=true){
     while(pdfUndo.length>10||pdfUndo.length>1&&pdfUndo.reduce((a,r)=>a+r.byteLength,0)>64000000)pdfUndo.shift();
     changed();
   }
-  if(preview)await preview.destroy();
+  if(preview)await tasks.get(preview)?.destroy?.();
   pdfData=bytes;preview=next;
   num=Math.min(Math.max(num,1),next.numPages);
   await drawPDF();

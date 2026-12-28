@@ -1,6 +1,6 @@
 'use strict';
 const engines={google:'Google',u:'U Search',bing:'Bing',duck:'DuckDuckGo',brave:'Brave',ecosia:'Ecosia',yahoo:'Yahoo',wiki:'Wikipedia'};
-const views={groups:['layers','Tab groups'],profiles:['globe','Profiles'],vpn:['shield-check','Windows VPN'],offline:['bot','Offline models'],searchOptions:['search','Search engine'],speed:['activity','Network'],files:['scan-text','File tools']};
+const views={testing:['terminal','Developer tools'],groups:['layers','Tab groups'],profiles:['globe','Profiles'],vpn:['shield-check','Windows VPN'],offline:['bot','Offline models'],searchOptions:['search','Search engine'],speed:['activity','Network'],files:['scan-text','File tools']};
 const sizeLabel=n=>n>1e9?(n/1e9).toFixed(2)+' GB':(n/1e6).toFixed(1)+' MB';
 let measured='',checkingSpeed=false,lastResult='',vpnPending=false,vpnRows=[],vpnMessage='',vpnTime=0;
 const downloadRates=new Map();
@@ -30,6 +30,7 @@ function featureState(s,active,initial){
     if(priv)which='';
   }
   $('engine').value=s.settings.engine;
+  $('testingBadge').hidden=!s.testOrigin;
   const r=active.result;
   $('searchPage').hidden=!r;
   const key=JSON.stringify(r);
@@ -37,7 +38,7 @@ function featureState(s,active,initial){
     $('searchPage').innerHTML='<div class="resultHead"><img width="28" height="28" src="assets/mark.svg" alt=""><strong>U Search</strong>'+btn('settings-2','searchOptions','Change search engine')+'</div>'+
     '<form id="refine"><input aria-label="U Search terms" id="refineText" maxlength="300" value="'+esc(r.q)+'"><button class="primary">'+icon('search')+'Search</button></form>'+
     '<p>Search the web for this query</p><div class="spans">'+['google','bing','duck','brave'].map(id=>'<button class="plain" data-do="webResult" data-engine="'+id+'">'+engines[id]+'</button>').join('')+'</div>'+
-    '<h3>From your profile and the U directory</h3>'+r.rows.map((row,i)=>'<button data-do="result" data-i="'+i+'" class="hit"><small>'+esc(row.source)+' · '+esc(host(row.url))+'</small><strong>'+esc(row.title)+'</strong></button>').join('')+
+    '<h3>Results</h3>'+r.rows.map((row,i)=>'<button data-do="result" data-i="'+i+'" class="hit"><small>'+esc(row.source)+' · '+esc(host(row.url))+'</small><strong>'+esc(row.title)+'</strong></button>').join('')+
     (r.loading?'<p>Checking Wikipedia…</p>':r.unavailable?'<p>Wikipedia unavailable. Local results still work.</p>':'')+
     (!r.loading&&!r.rows.length?'<p>No matches. Try a web provider above or change your search terms.</p>':'');
   }
@@ -69,6 +70,11 @@ async function vpnRequest(cmd,a){
 }
 setInterval(()=>{if(which==='vpn'&&document.hasFocus()&&!vpnPending&&Date.now()-vpnTime>12000)vpnRequest('vpnProfiles')},5000);
 function extraPanel(key){
+  if(key==='testing')return '<h2>Page tools</h2>'+group(item('scan-text','Inspect page','inspect','F12'),item('terminal','View page source','source','Ctrl+U'),item('book-marked','Reading mode','reader','Alt+Shift+R'))+
+    (state.profile.private?'':'<h3>Selenium WebDriver</h3><p>Test one site in a clean window. Only share the local connection URL with your own test program. It expires after 15 minutes of inactivity.</p>'+
+    (state.testOrigin?'<p class="ready break">'+esc(state.testOrigin)+'</p>'+block('Copy Selenium URL','testURL','primary')+block('Stop testing','testStop'):
+      '<form id="startTesting"><label>Test site origin<input type="url" required id="testOrigin" placeholder="http://localhost:3000"></label><button class="primary">Start local testing</button></form>')+
+    '<p>Works with Selenium Remote for navigation, CSS and XPath lookup, text entry, clicks, assertions and screenshots. Use a site you own or have permission to test.</p>');
   if(key==='searchOptions')return '<h2>Search your way</h2>'+group(select('Default engine','engine',engines))+'<p>U Search ranks your bookmarks, shortcuts, history and a small site directory on this PC. It sends submitted searches to Wikipedia for extra results. AI searches with this choice use Wikipedia only.</p>';
   if(key==='speed')return '<h2>'+(!navigator.onLine?'Offline':measured?measured.mbps+' Mbps':'Internet speed')+'</h2><p>The toolbar shows active file and model download speeds. When idle it shows your last test for this window.</p>'+(measured?'<p>First response in '+measured.first+' ms · '+time(measured.at)+'</p>':'')+
     '<button data-do="measure" class="primary" '+(checkingSpeed?'disabled':'')+'>'+(checkingSpeed?'Measuring…':'Test download speed')+'</button><p>Downloads 10 MB from Cloudflare. This is an estimate and uses your data connection.</p>'+item('shield-check','Windows VPN','vpn');
