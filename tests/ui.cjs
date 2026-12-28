@@ -198,7 +198,7 @@ async function run(){
   v.confirm=async()=>true;
   await click('#shareNow');await click('[data-do=grantMcp]');
   ok(personal.grant?.owner==='mcp'&&await js('!document.querySelector("#stopShare").hidden'),'visible tab-sharing switch');
-  await assert.rejects(tool('read',{tab:personal.id}),/protected/);
+  await assert.rejects(tool('read',{tab:personal.id}),/sign-in, private or payment form/);
   await assert.rejects(tool('close',{tab:personal.id}));
   await assert.rejects(tool('history',{tab:personal.id,direction:'back'}));
   ok(true,'shared tabs protect login forms, history and close actions');
