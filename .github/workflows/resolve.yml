@@ -1,0 +1,27 @@
+name: Resolve editor build dependencies
+on:
+  push:
+    branches: [verify/resolve-editors]
+permissions:
+  contents: read
+jobs:
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          cd pack
+          npm install --save-exact --package-lock-only --no-fund --ignore-scripts pdfjs-dist@latest pdf-lib@1.17.1
+          npm ci --no-audit --no-fund --ignore-scripts
+          ls node_modules/{pdf-lib,pdfjs-dist,fflate}
+          ls node_modules/pdfjs-dist/build
+          ls node_modules/pdf-lib/dist
+          echo LOCKDATA
+          base64 package-lock.json
+          echo DONELOCK
+          cat package.json
