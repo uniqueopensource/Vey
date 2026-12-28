@@ -35,10 +35,17 @@ Download **U-Browser-Setup.exe** or extract **U-Browser-Portable.zip** and start
 
 Close the previous version and any running connector before updating. The repository URL, profile, installer directory, package IDs and `vey-mcp.exe` name retain the original Vey identifiers to keep existing profiles, bookmarks and client configurations working.
 
-For Scoop, install the manifest attached to the release.
+For Scoop, install the manifest attached to the release. The [public download test](https://github.com/uniqueopensource/Vey/actions/runs/52205364369) installed the ZIP and launched U Browser on Windows.
 
 ```powershell
 scoop install https://github.com/uniqueopensource/Vey/releases/download/v0.2.0/u-browser.json
+```
+
+To follow updates from this repository instead, use the Scoop bucket. Existing installations with the `vey` manifest can continue using it. Choose one installation method.
+
+```powershell
+scoop bucket add uniqueoss-browser https://github.com/uniqueopensource/Vey.git
+scoop install uniqueoss-browser/u-browser
 ```
 
 ## Using U Browser

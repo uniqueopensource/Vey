@@ -1,6 +1,6 @@
 {
   "baseline": "0.1.0",
-  "build": "0.1.1",
+  "build": "0.2.0",
   "platform": "win32",
   "arch": "x64",
   "electron": "45.8.2",
@@ -11,29 +11,29 @@
     {
       "links": 12,
       "task": "full",
-      "beforeMs": 0.525,
-      "afterMs": 0.487,
-      "speedup": 1.078,
-      "beforeTokens": 513,
-      "afterTokens": 525,
-      "tokenRatio": 0.977
+      "beforeMs": 0.481,
+      "afterMs": 0.444,
+      "speedup": 1.083,
+      "beforeTokens": 525,
+      "afterTokens": 501,
+      "tokenRatio": 1.048
     },
     {
       "links": 12,
       "task": "headings",
-      "beforeMs": 0.479,
-      "afterMs": 0.25,
-      "speedup": 1.916,
-      "beforeTokens": 513,
+      "beforeMs": 0.441,
+      "afterMs": 0.242,
+      "speedup": 1.818,
+      "beforeTokens": 525,
       "afterTokens": 31,
-      "tokenRatio": 16.548
+      "tokenRatio": 16.935
     },
     {
       "links": 12,
       "task": "unchanged",
-      "beforeMs": 0.504,
-      "afterMs": 0.474,
-      "speedup": 1.064,
+      "beforeMs": 0.483,
+      "afterMs": 0.483,
+      "speedup": 1,
       "beforeTokens": 35,
       "afterTokens": 45,
       "tokenRatio": 0.778
@@ -41,29 +41,29 @@
     {
       "links": 150,
       "task": "full",
-      "beforeMs": 2.333,
-      "afterMs": 1.136,
-      "speedup": 2.054,
-      "beforeTokens": 3195,
-      "afterTokens": 3195,
-      "tokenRatio": 1
+      "beforeMs": 2.16,
+      "afterMs": 1.054,
+      "speedup": 2.049,
+      "beforeTokens": 3345,
+      "afterTokens": 3270,
+      "tokenRatio": 1.023
     },
     {
       "links": 150,
       "task": "headings",
-      "beforeMs": 2.364,
-      "afterMs": 0.281,
-      "speedup": 8.401,
-      "beforeTokens": 3195,
+      "beforeMs": 2.133,
+      "afterMs": 0.265,
+      "speedup": 8.052,
+      "beforeTokens": 3345,
       "afterTokens": 31,
-      "tokenRatio": 103.065
+      "tokenRatio": 107.903
     },
     {
       "links": 150,
       "task": "unchanged",
-      "beforeMs": 2.448,
-      "afterMs": 1.246,
-      "speedup": 1.964,
+      "beforeMs": 2.263,
+      "afterMs": 1.17,
+      "speedup": 1.934,
       "beforeTokens": 35,
       "afterTokens": 45,
       "tokenRatio": 0.778
@@ -71,29 +71,29 @@
     {
       "links": 600,
       "task": "full",
-      "beforeMs": 9.103,
-      "afterMs": 1.408,
-      "speedup": 6.464,
-      "beforeTokens": 3734,
-      "afterTokens": 3740,
+      "beforeMs": 8.837,
+      "afterMs": 1.409,
+      "speedup": 6.271,
+      "beforeTokens": 3584,
+      "afterTokens": 3590,
       "tokenRatio": 0.998
     },
     {
       "links": 600,
       "task": "headings",
-      "beforeMs": 8.93,
-      "afterMs": 0.419,
-      "speedup": 21.328,
-      "beforeTokens": 3734,
+      "beforeMs": 9.305,
+      "afterMs": 0.451,
+      "speedup": 20.647,
+      "beforeTokens": 3584,
       "afterTokens": 31,
-      "tokenRatio": 120.452
+      "tokenRatio": 115.613
     },
     {
       "links": 600,
       "task": "unchanged",
-      "beforeMs": 9.247,
-      "afterMs": 1.521,
-      "speedup": 6.079,
+      "beforeMs": 8.929,
+      "afterMs": 1.515,
+      "speedup": 5.892,
       "beforeTokens": 845,
       "afterTokens": 51,
       "tokenRatio": 16.569
@@ -101,10 +101,29 @@
   ],
   "form": {
     "samples": 21,
-    "medianMs": 22.03,
-    "p95Ms": 24.1,
-    "maxMs": 24.16,
-    "scope": "Local fixture, fresh Rust compiler process, label resolution and four page actions. Review approved by the test harness. Excludes page load, human response and inference."
+    "medianMs": 5.14,
+    "p95Ms": 5.68,
+    "maxMs": 6.04,
+    "freshProcess": {
+      "samples": 21,
+      "medianMs": 20.79,
+      "p95Ms": 22.51,
+      "maxMs": 22.93
+    },
+    "scope": "Local four-action form with the same labels. Fresh process then reused Rust process. Automatic test approval. Excludes page load, human response and inference.",
+    "sixTabs": {
+      "separate": {
+        "rounds": 5,
+        "medianMs": 214.54,
+        "medianTokens": 478
+      },
+      "scan": {
+        "rounds": 5,
+        "medianMs": 216.46,
+        "medianTokens": 269
+      },
+      "oneReviewedWriteMs": 13.27
+    }
   },
   "liveSites": [
     {
@@ -124,6 +143,34 @@
       "loaded": true,
       "title": "Google",
       "controls": 12
+    },
+    {
+      "portal": "chatgpt",
+      "origin": "https://chatgpt.com",
+      "title": "ChatGPT: Chat, Work, Create & Code with AI",
+      "challenge": false,
+      "pageLoaded": true
+    },
+    {
+      "portal": "claude",
+      "origin": "https://claude.ai",
+      "title": "Just a moment...",
+      "challenge": true,
+      "pageLoaded": false
+    },
+    {
+      "portal": "codex",
+      "origin": "https://chatgpt.com",
+      "title": "Codex in ChatGPT | AI Coding Agents for Software Engineering",
+      "challenge": false,
+      "pageLoaded": true
+    },
+    {
+      "portal": "gemini",
+      "origin": "https://gemini.google.com",
+      "title": "Google Gemini",
+      "challenge": false,
+      "pageLoaded": true
     }
   ]
 }
