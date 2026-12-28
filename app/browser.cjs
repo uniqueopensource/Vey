@@ -3,7 +3,7 @@ const {BrowserWindow,WebContentsView,Menu,session,dialog,clipboard,shell,app}=re
 const path=require('node:path'),fs=require('node:fs');
 const {protocol}=require('electron');
 // Only the trusted UI session serves the bundled, immutable application assets.
-protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
 const parallel=require('./parallel.cjs');
@@ -16,12 +16,15 @@ const {groupTabs,groupsFor,validGroup}=require('./groups.cjs');
 const chats=require('./portals.cjs'),Dock=require('./dock.cjs');
 const UI='vey://shell/index.html';
 const assets=new Map(Object.entries({
+  '/editor.html':'text/html; charset=utf-8','/editor.css':'text/css','/editor.js':'text/javascript','/formats.js':'text/javascript','/pdf.js':'text/javascript',
   '/index.html':'text/html; charset=utf-8','/shell.js':'text/javascript; charset=utf-8',
   '/panels.js':'text/javascript; charset=utf-8','/art.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8',
   '/assets/icons.js':'text/javascript; charset=utf-8','/assets/inter.woff2':'font/woff2','/assets/mark.svg':'image/svg+xml'
 }));
 async function serveUI(request){
-  const u=new URL(request.url),type=assets.get(u.pathname);
+  const u=new URL(request.url);
+  const vendor=/^\/vendor\/(?:pdf\.mjs|worker\.mjs|zip\.js|pdf-lib\.js|(?:standard_fonts|cmaps|wasm)\/[a-z0-9_-]+\.[a-z0-9]+)$/i.test(u.pathname);
+  const type=vendor?(/\.m?js$/.test(u.pathname)?'text/javascript':u.pathname.endsWith('.wasm')?'application/wasm':'application/octet-stream'):assets.get(u.pathname);
   if(request.method!=='GET'||u.protocol!=='vey:'||u.host!=='shell'||u.username||u.password||u.search||!type)return new Response(null,{status:404});
   const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1)));
   return new Response(bytes,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
@@ -85,6 +88,7 @@ class Vey{
     for(const evt of ['maximize','unmaximize','enter-full-screen','leave-full-screen'])win.on(evt,()=>{this.layout();this.broadcast()});
     win.on('close',e=>{
       if(this.exiting)return;
+      if(this.tabs.some(t=>t.dirty)&&!this.discard()) {e.preventDefault();return}
       if(this.files.size&&dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep downloading','Exit U Browser'],cancelId:0,defaultId:0,message:'Close U Browser and cancel downloads?'})===0){e.preventDefault();return}
       this.shutdown();
     });
@@ -181,7 +185,7 @@ class Vey{
     t.grant={owner,origin};
     this.log('Shared '+siteName(target)+' with '+(owner==='mcp'?'MCP':'Assistant'));
   }
-  publicTab(t){return {id:t.id,group:t.group?.id,result:t.result,owner:t.owner,shared:t.grant?.owner,title:t.title,url:t.url,loading:t.loading,error:t.error,audio:t.audio,muted:t.muted,zoom:t.zoom,back:t.back,forward:t.forward}}
+  publicTab(t){return {id:t.id,editor:!!t.editor,dirty:!!t.dirty,group:t.group?.id,result:t.result,owner:t.owner,shared:t.grant?.owner,title:t.title,url:t.url,loading:t.loading,error:t.error,audio:t.audio,muted:t.muted,zoom:t.zoom,back:t.back,forward:t.forward}}
   state(){
     return {...this.data,profile:this.profile,profiles:this.private?[]:this.manager?.rows||[this.profile],canConnect:this.canConnect,library:this.library?.info(),groups:groupsFor(this.tabs),session:undefined,history:this.data.history.slice(0,200),tabs:this.tabs.map(t=>this.publicTab(t)),chosen:this.chosen,activity:this.activity,connector:this.conn.active,
       dock:this.dock?.info(),chats:chats.sites,codex:this.codex.state,mcpPath:this.mcpPath,provider:this.provider?{provider:this.provider.provider,model:this.provider.model,id:this.provider.id,tools:this.provider.tools}:null,
@@ -224,8 +228,12 @@ class Vey{
     if(this.live)this.window.contentView.removeChildView(v);
     if(!v.webContents.isDestroyed())v.webContents.close({waitForBeforeUnload:false});
   }
+  discard(){
+    return dialog.showMessageBoxSync(this.window,{type:'warning',message:'Discard unsaved file changes?',buttons:['Keep editing','Discard'],defaultId:0,cancelId:0})===1;
+  }
   close(t){
     if(!t||!this.tabs.includes(t))return;
+    if(t.dirty&&!this.discard())return;
     this.revoke(t);
     if(t.owner==='personal'&&url(t.url)){this.closed.unshift(t.url);this.closed.splice(15)}
     const index=this.tabs.indexOf(t);this.tabs.splice(index,1);this.release(t);
@@ -329,6 +337,7 @@ class Vey{
     const ctrl=k.control||k.meta,key=k.key.toLowerCase(),t=this.current;
     let action;
     if(ctrl){
+      if(key==='o')action=()=>this.command('editor',{kind:'openEditor'}).catch(err=>this.event('toast',err.message));
       if(key==='n'&&k.shift)action=()=>this.command('profile',{op:'private'}).catch(e=>this.event('toast',e.message));
       if(key==='t')action=()=>k.shift?this.restore():this.add();
       if(key==='w')action=()=>this.close(t);
@@ -588,6 +597,7 @@ class Vey{
     switch(cmd){
       case 'profile':return this.manager.command(a.op,a,this);
       case 'group':groupTabs(this,a);break;
+      case 'editor':return require('./editor.cjs').open(this,a.kind,prefs);
       case 'state':return this.state();
       case 'testBrowser':return require('./check.cjs').check(this,prefs);
       case 'speed':{
@@ -688,7 +698,7 @@ class Vey{
           require('./search.cjs').show(this,a.text,a.fresh);return;
         }
         if(!target)return;
-        if(a.fresh||t.owner!=='personal')this.add(target);
+        if(a.fresh||t.editor||t.owner!=='personal')this.add(target);
         else this.go(t,target);
         return;
       }
@@ -701,7 +711,7 @@ class Vey{
         if(!await this.confirm('Clear browsing data?','Codex sign-in is separate. Use Sign out in the model panel to remove it. This closes all tabs, signs you out of websites and removes cookies, saved sessions, cache, history, saved tasks and the download list. Bookmarks and files on disk are kept.','Clear data'))return;
         this.stop();this.conn.stop();d.settings.connector=false;
         await this.dock.clear();await this.local.reset();this.event('resetChat');
-        for(const v of [...this.tabs])this.close(v);
+        for(const v of [...this.tabs])if(!v.editor)this.close(v);
         this.closed=[];d.history=[];d.session=[];d.downloads=[];d.saved=[];
         for(const ses of Object.values(this.partitions)){
           await ses.clearStorageData();await ses.clearCache();await ses.clearAuthCache();

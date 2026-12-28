@@ -86,11 +86,11 @@ function refresh(s){
     tabKey=key;
     $('tabs').innerHTML=tabStrip(s,t=>`<div class="tab${t.id===s.chosen?' chosen':''}${t.owner!=='personal'||t.shared?' ai':''}" data-do="select" data-id="${t.id}" role="tab" aria-selected="${t.id===s.chosen}" title="${esc(t.owner==='personal'?t.title:(t.owner==='mcp'?'MCP':'AI')+' · '+t.title)}">
     ${t.loading?icon('refresh-cw','spin'):t.shared?icon('eye'):t.owner!=='personal'?icon('sparkles'):t.url?logo(t.url):icon('globe')}
-    <span dir="auto">${esc(t.title)}</span>${t.audio||t.muted?btn(t.muted?'volume-x':'volume-2','mute',t.muted?'Unmute':'Mute'):''}${btn('x','close','Close tab · Ctrl+W')}</div>`);
+    <span dir="auto">${esc((t.dirty?'• ':'')+t.title)}</span>${t.audio||t.muted?btn(t.muted?'volume-x':'volume-2','mute',t.muted?'Unmute':'Mute'):''}${btn('x','close','Close tab · Ctrl+W')}</div>`);
     if(changed)$('tabs').querySelector('.chosen')?.scrollIntoView({inline:'nearest'});
   }
   if(changed&&!initial)closeFind(false);
-  if(changed||document.activeElement!==$('url'))$('url').value=active.result?.q||active.url;
+  if(changed||document.activeElement!==$('url'))$('url').value=active.editor?'U Browser / '+active.title:active.result?.q||active.url;
   $('back').disabled=!active.back;$('forward').disabled=!active.forward;
   $('reload').disabled=!active.url;$('reload').innerHTML=icon(active.loading?'x':'rotate-cw');$('reload').title=active.loading?'Stop loading':'Reload · Ctrl+R';
   $('star').disabled=!active.url;$('star').classList.toggle('saved',s.bookmarks.some(b=>b.url===active.url));
@@ -98,7 +98,7 @@ function refresh(s){
   $('origin').innerHTML=icon(active.owner!=='personal'?'sparkles':!active.url?'search':active.url.startsWith('https:')&&!active.error?'lock-keyhole':'triangle-alert');
   $('origin').title=active.owner!=='personal'?'Shared with '+(active.owner==='mcp'?'connected assistants':'the in-app model'):'Address and search';
   $('maximize').innerHTML=icon(s.maximized?'copy':'square');$('maximize').title=s.maximized?'Restore':'Maximize';
-  $('home').hidden=!!active.url||!!active.result;$('home').classList.toggle('plain',st.wall==='plain');
+  $('home').hidden=!!active.url||!!active.result||!!active.editor;$('home').classList.toggle('plain',st.wall==='plain');
   $('error').hidden=!active.error;$('reason').textContent=host(active.url)+' · '+String(active.error||'');
   $('ownership').hidden=active.owner==='personal';$('ownership').textContent=active.owner==='mcp'?'MCP tab':'AI tab';
   $('shareNow').hidden=s.profile.private||!!active.shared||active.owner!=='personal'||!active.url.startsWith('https:')||!!active.error||!!active.loading;
@@ -408,7 +408,7 @@ $('tabs').onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX))$('tabs').scrollL
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('dialog').open){
     if(!$('find').hidden)closeFind();
-    else if(document.activeElement===$('url')){$('url').value=active.result?.q||active.url;$('url').blur()}
+    else if(document.activeElement===$('url')){$('url').value=active.editor?'U Browser / '+active.title:active.result?.q||active.url;$('url').blur()}
     else if(which)show('');
   }
 });

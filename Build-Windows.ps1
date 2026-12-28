@@ -27,6 +27,8 @@ try {
   Expand-Archive -Path $archive -DestinationPath $runtime
   npm.cmd ci --prefix pack --ignore-scripts --no-audit --no-fund
   Assert-VeyExit "Package restore"
+  node pack/editors.cjs
+  Assert-VeyExit 'Prepare local document tools'
   node --test tests/logic.test.cjs
   Assert-VeyExit "Logic tests"
   Push-Location bridge

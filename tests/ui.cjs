@@ -344,6 +344,7 @@ async function run(){
   ok(v.current.url===personal.url,'reopen closed tab');
   await v.command('clearData',{});
   ok(v.tabs.length===1&&!v.current.url&&!v.data.history.length&&v.data.bookmarks.length===1,'clear browsing data retains bookmarks');
+  await require('./edit.cjs')(v,root,ok);
   const first=v.current,second=v.add();
   await v.command('group',{tabs:[first.id,second.id],op:'create',name:'Research'});
   await v.command('group',{id:first.group.id,op:'collapse'});await sleep(190);
@@ -368,6 +369,7 @@ async function run(){
   await assert.rejects(priv.command('prefs',{connector:true}));
   priv.persist();priv.window.close();
   ok(fs.readFileSync(v.store,'utf8')===diskBefore,'Incognito does not rewrite profile state');
+  if(errors.length)throw Error('Console: '+errors.slice(0,3).join(' | '));
   ok(errors.length===0,'no renderer console errors');
   report({complete:true});console.log('PASS',passed);v.shutdown();app.exit(0);
 }
