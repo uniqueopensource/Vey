@@ -1,0 +1,27 @@
+name: Windows functional cases
+on:
+  push:
+    branches: [verify/desktop-tools]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix pack --ignore-scripts --no-fund --no-audit
+          npm install electron@45.8.2 --no-fund --no-audit --ignore-scripts
+          node node_modules/electron/install.js
+          node pack/editors.cjs
+          python -m pip install --disable-pip-version-check --quiet selenium==4.31.0
+          $p=Start-Process -FilePath 'node_modules/electron/dist/electron.exe' -ArgumentList 'qa.cjs' -PassThru
+          if (!$p.WaitForExit(130000)) { $p.Kill($true); throw 'Timeout' }
+          Get-Content qa.log
+          if ($p.ExitCode) { throw 'Test error' }
