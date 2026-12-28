@@ -1,6 +1,6 @@
 [package]
 name = "vey-mcp"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Native command compiler and MCP bridge for U Browser"
@@ -15,3 +15,6 @@ serde_json = "1"
 strip = true
 lto = "thin"
 codegen-units = 1
+
+[lib]
+crate-type = ["cdylib"]

@@ -1,0 +1,27 @@
+name: Test offline models
+on:
+  push:
+    branches: ['verify/model-smoke']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: windows-2025
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwen-small, qwen-medium, qwen-large]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check Hugging Face download and local chat
+        shell: pwsh
+        run: |
+          ./pack/runtime.ps1 -Target $env:RUNNER_TEMP
+          node tests/offline.cjs ${{ matrix.model }} "$env:RUNNER_TEMP\llama\llama-server.exe"

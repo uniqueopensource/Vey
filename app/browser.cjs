@@ -7,7 +7,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,se
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
 const parallel=require('./parallel.cjs');
-const Compiler=require('./compiler.cjs');
+const Compiler=require('./embedded.cjs');
 const {Codex}=require('./codex.cjs');
 const chats=require('./portals.cjs'),Dock=require('./dock.cjs');
 const UI='vey://shell/index.html';
@@ -377,7 +377,7 @@ class Vey{
   }
   compile(input){
     if(this.exiting)throw Error('U Browser is closing.');
-    this.compiler??=new Compiler(this.mcpPath);
+    this.compiler??=Compiler.create(this.mcpPath,app.isPackaged);
     return this.compiler.run(input);
   }
   async tool(name,a,owner){
@@ -539,8 +539,6 @@ class Vey{
     if(this.runController||this.portalBusy)throw Error('Another task is running.');
     this.runController=new AbortController();this.broadcast();
     try{
-      const ok=await this.confirm('Start a task with '+this.provider.provider+'?', 'Your prompt and content from U Browser’s built-in AI tabs may be sent to '+this.provider.model+'. The in-app assistant can also read tabs you explicitly shared with it.'+this.tabs.filter(x=>x.grant?.owner==='assistant').map(x=>' '+x.grant.origin).join('')+'. The model can open and read websites. Changes require review. Up to 14 browser steps. Provider usage limits or charges may apply.','Run task');
-      if(!ok)throw Error('Canceled.');
       const aim=t&&this.canUse(t,'assistant')?q+'\nCurrently selected AI tab ID: '+t.id:q;
       const progress=(action,step)=>this.event('progress',{action,step});
       const send=(n,a)=>this.tool(n,a,'assistant');

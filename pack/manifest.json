@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "vey",
   "display_name": "U Browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Use separate browser tabs to search sites, read pages and review form changes. Requires U Browser running on Windows x64 with Connect assistants enabled.",
   "author": {"name":"UniqueOSS","url":"https://uniqueoss.com"},
   "homepage": "https://github.com/uniqueopensource/Vey",

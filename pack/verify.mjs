@@ -9,7 +9,8 @@ import {getCurrentFuseWire} from '@electron/fuses';
 const root=path.resolve(process.argv[2]),src=fileURLToPath(new URL('../app',import.meta.url));
 const binary=path.join(root,'UBrowser.exe'),arc=path.join(root,'resources','app.asar');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-for(const file of ['UBrowser.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
+assert.ok(WebAssembly.validate(asar.extractFile(arc,'commands.wasm')));
+for(const file of ['llama/llama-server.exe','llama/llama-server-impl.dll','llama/llama-LICENSE.txt','UBrowser.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
 assert.equal(fs.existsSync(path.join(root,'resources','default_app.asar')),false);
 for(const name of ['UBrowser.exe','vey-mcp.exe']){
  const b=fs.readFileSync(path.join(root,name));
