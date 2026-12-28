@@ -1,47 +1,34 @@
-# Vey verification
+# U Browser verification
 
-[Windows runs](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml) · [Local results](tests/results.txt) · [Local measurements](tests/linux-benchmark.json)
+[Windows automation](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml) · [Benchmark JSON](https://github.com/uniqueopensource/Vey/releases/download/v0.2.0/benchmark.json) · [Checksums](https://github.com/uniqueopensource/Vey/releases/download/v0.2.0/SHA256SUMS.txt)
 
-## Windows release
+## Reading the results
 
-The [release run](https://github.com/uniqueopensource/Vey/actions/runs/52080643362) succeeded. All 82 logic, Rust and browser checks passed. The three public pages were Example Domain, Wikipedia and Google. The installer and extracted portable app both opened to a working new tab and closed cleanly. The installed copy uninstalled successfully. An additional [Scoop check](https://github.com/uniqueopensource/Vey/actions/runs/52081227085/job/161038202694) installed and opened the published ZIP.
+The Windows x64 release workflow reruns the build and its checks before publishing. Download the JSON file for the values from that exact build. Each timing describes a local operation. Website latency, model inference time, human review, provider billing and the performance of Chrome or Edge are outside these measurements.
 
-[Windows benchmark](tests/windows-benchmark.json) · [Release checksums](tests/windows-sha256.txt) · [Download files](https://github.com/uniqueopensource/Vey/releases/tag/v0.1.1)
+| Measurement | Method |
+| --- | --- |
+| Form | One field, one dropdown, one checkbox and one button on a local page. The harness compares a new Rust process with an already running one in each pair, with three warmup pairs and 21 measured pairs. It approves immediately. |
+| Six-tab scan | Five measured rounds per method after warmup, alternating order. Both retrieve the same six headings and return tab IDs. The two-call variant opens then reads. The single-call variant uses `vey_scan`. This includes opening local test pages. |
+| Six-tab write | One trial with a field and button in each of six tabs, including preflight and one simulated approval. The harness checks results on all six pages afterwards. |
+| Page read | Compare the bundled 0.1.0 reader to the current reader in the same Chromium runtime, alternating order over 41 measured rounds. Each local fixture has two headings and 12, 150 or 600 links. |
+| Tokens | `o200k_base` token counts of the returned JSON only. References vary by session. Model instructions, inputs, protocol framing and follow-up calls are excluded. Other model tokenizers can differ. |
 
-| 600-link fixture | Earlier median | Release median | Earlier tokens | Release tokens |
-| --- | ---: | ---: | ---: | ---: |
-| Get headings | 8.930 ms | 0.419 ms | 3,734 | 31 |
-| Full read | 9.103 ms | 1.408 ms | 3,734 | 3,740 |
-| Unchanged diff | 9.247 ms | 1.521 ms | 845 | 51 |
+A heading-only result answers a narrower question than a full read. The benchmark checks that both return the expected headings. The full-read comparison checks equal visible text and controls after excluding random reference IDs. Full reads can cost more tokens. The unchanged diff comparison requires no new text or controls.
 
-The four-operation form test on Windows took 22.03 ms at the median, 24.10 ms at the 95th percentile and 24.16 ms at the maximum. The test harness supplied immediate approval. The benchmark method and limits are described below.
+## What runs on Windows
 
-## What the release workflow checks
+- JavaScript tests cover request routing, provider payloads, local command handling, access limits, cancelation, the Rust helper queue and ordering after failures.
+- Six Rust tests include enumerating and compiling all 262,142 supported nonempty operation sequences. A page still needs matching controls.
+- Chromium tests exercise keyboard and toolbar actions, reading and applying form changes, reviewed multi-tab writes, plain editable elements, protected forms, grant revocation, distinct sessions, 24-page temporary scans and the real Rust stdio connection.
+- The optional OpenAI component test downloads the pinned Codex app server, verifies its checksum, initializes a signed-out instance and opens a read-only thread with the browser tool. Tests simulate provider replies and do not sign in, make paid calls or validate subscriber entitlements.
+- A smoke test opens public homepages and records what the runner can reach. It requires at least one of the three ordinary pages to load. A portal title or a verification page does not demonstrate a working chat session.
+- The workflow checks the app archive against source files, executable architecture, Electron settings, installer startup, uninstall, the extracted portable app, MCP bundle, npm launcher, NuGet payload and Scoop manifest digest. The publishing job compares each release asset digest against its tested file.
 
-The Windows x64 job tests 13 logic cases, six Rust tests and 63 Chromium integration checks. The Rust suite generates 262,142 nonempty command patterns, compiles each one with sample parameters and checks the decoded operation sequence. The browser suite uses offline fixtures. It tests exact and ambiguous labels, approved and declined batches, stale targets, navigation, pane rendering, tab separation, cancellation, and real stdio connections to the Rust process. Provider responses are simulated.
+## Limits
 
-The job also requests three public HTTPS home pages without signing in. It requires at least one to load and records each result in the release benchmark file. A page title and visible content alone do not establish that a site's other features work.
+No signed-in end-to-end ChatGPT or Claude session has been verified by this suite. Some sites challenge embedded browsers or require manual interaction. There is no Chrome extension compatibility test. The desktop application is unsigned, with manual updates. These checks do not constitute an independent security audit.
 
-The workflow verifies the source files inside the app archive, executable architecture, Electron settings and integrity metadata. It checks that the app opens to a new tab and closes, runs a per-user install and uninstall, and launches the extracted portable build. It checks the npm launcher, MCP bundle, Scoop digest and NuGet payload. The public release step verifies asset checksums against the files tested by the Windows job.
+## Earlier results
 
-## Local measurement
-
-The table records an x64 Linux run with Electron 45.8.2. Compare the Windows release's `benchmark.json` for machine-specific results. Each page has two headings, a paragraph and the listed number of links.
-
-| Links | Task | Earlier median | Current median | Earlier tokens | Current tokens |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| 12 | Get headings | 0.472 ms | 0.235 ms | 501 | 31 |
-| 150 | Get headings | 2.705 ms | 0.318 ms | 3,120 | 31 |
-| 600 | Get headings | 13.623 ms | 0.721 ms | 3,509 | 31 |
-| 600 | Full read | 11.410 ms | 1.931 ms | 3,509 | 3,515 |
-| 600 | Unchanged diff | 11.462 ms | 2.001 ms | 845 | 51 |
-
-The baseline is the earlier Vey 0.1.0 reader, preserved in `tests/page-baseline.cjs`. The two implementations run in separate isolated worlds in the same Chromium window. After five warmups the test alternates their order for 41 measured trials. The heading task used to require a full response. The optimized version returns just the headings with page metadata. For full reads the harness compares text, controls and pagination. Randomized reference strings can change token counts. Full reads and small diffs can cost more tokens than before.
-
-Read timing includes renderer communication and JSON serialization. Token counts use o200k_base on the result JSON. Model instructions, tool listings, inference, networking and page loading are excluded. Other tokenizers can give different results. These tests do not measure total AI billing or compare browsers.
-
-The form test runs 21 timed batches after three warmups on a loaded fixture. Each includes starting a local Rust process, selecting controls by label, filling text, choosing an option, checking or unchecking a box and pressing a button. The harness immediately approves the test. Median time was 8.64 ms and the 95th percentile was 10.32 ms. Human decisions, internet calls and remote responses can take much longer.
-
-## Remaining limits
-
-The binaries are unsigned and updates are manual. Before broader deployment, check a non-administrator Windows desktop with your endpoint protection, real client versions and intended websites. Validate provider costs with your own account settings. Tests do not establish compatibility with every site, production reliability, an independent security assessment or a one-second guarantee.
+The [0.1.1 verification](https://github.com/uniqueopensource/Vey/blob/v0.1.1/VERIFICATION.md) documents the previous release. The Linux measurement and terminal logs in `tests` were taken during that earlier development cycle.

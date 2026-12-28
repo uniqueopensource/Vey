@@ -4,7 +4,6 @@ const path=require('node:path'),fs=require('node:fs');
 const {protocol}=require('electron');
 // Only the trusted UI session serves the bundled, immutable application assets.
 protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true}}]);
-const {setTimeout:delay}=require('node:timers/promises');
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
 const parallel=require('./parallel.cjs');
@@ -450,9 +449,10 @@ class Vey{
         const text=cut(a.text,250);if(!text)throw Error('Enter the text to check.');
         const end=Date.now()+Math.min(10000,Math.max(0,Number(a.timeoutMs??3500)||0));
         for(;;){
-          check();const r=await inspect({mode:'verify',text});
+          check();
+          const waitMs=Math.min(300,Math.max(0,end-Date.now()));
+          const r=await inspect({mode:'verify',text,waitMs});
           if(r.matched||Date.now()>=end)return r;
-          await delay(300);
         }
       }
       let raw=a.actions;

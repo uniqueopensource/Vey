@@ -6,7 +6,7 @@ const {spawnSync}=require('node:child_process');
 const {version}=require('../app/package.json');
 const repo='https://github.com/uniqueopensource/Vey';
 const description="Local MCP connector for U Browser. Windows x64 only. Install U Browser, start it and enable Connect assistants in Settings.";
-const readme='# U Browser for Windows\n\n'+description+'\n\n[Download the desktop app]('+repo+'/releases/latest). The included executable speaks MCP over stdio. Only use trusted desktop clients. U Browser keeps its regular tabs separate. Review each form action. Stop disconnects the connector. This build is unsigned.\n';
+const readme='# U Browser for Windows\n\n'+description+'\n\n[Download the desktop app]('+repo+'/releases/latest). The included executable speaks MCP over stdio. Only use trusted desktop clients. Only share tabs you trust with all local MCP clients. Review each form action. Turn off the connector to prevent new requests. This build is unsigned.\n';
 const out=path.resolve('out'),work=path.join(out,'work'),exe=fs.readFileSync(path.join(out,'vey-mcp.exe'));
 const license=Buffer.concat([fs.readFileSync('LICENSE'),Buffer.from('\n'),fs.readFileSync('pack/Rust-LICENSES.txt')]);
 const emit=(name,x)=>fs.writeFileSync(path.join(out,name),typeof x==='string'||ArrayBuffer.isView(x)?x:JSON.stringify(x,null,2)+'\n');

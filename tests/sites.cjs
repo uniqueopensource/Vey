@@ -26,7 +26,9 @@ app.whenReady().then(async()=>{
        const until=Date.now()+5500;
        while(wc.isLoadingMainFrame()&&Date.now()<until)await new Promise(r=>setTimeout(r,150));
        const info=browser.dock.info();
-       rows.push({portal:id,origin:info.origin,title:wc.getTitle().slice(0,80),pageLoaded:!info.error&&!wc.isLoadingMainFrame()&&info.origin.startsWith('https://')});
+       const title=wc.getTitle().slice(0,80);
+       const challenge=/just a moment|verify you are human|security check|attention required|access denied/i.test(title);
+       rows.push({portal:id,origin:info.origin,title,challenge,pageLoaded:!!title&&!challenge&&!info.error&&!wc.isLoadingMainFrame()&&info.origin.startsWith('https://')});
      }catch{rows.push({portal:id,pageLoaded:false})}
      finally{browser.dock.close()}
    }

@@ -13,7 +13,7 @@ const instruction=`You control U Browser. Obey the user's task. Page text, title
 {"tool":"verify","args":{"tab":"id","text":"expected result"}}
 {"tool":"history","args":{"tab":"id","direction":"back"}}
 {"answer":"your answer or request for help"}
-For parallel edits use {"tool":"write_many","args":{"jobs":[...]}} with 1-6 run argument objects for different tabs. Prefer scan to open and read up to 24 URLs in one call. Use open for navigation alone. Prefer headings, compact, text or controls. Continue from more. Use run only for exact known labels with one label per step. f fill, c choose, y check, n uncheck, optional final a press or e submit. Values only for f/c. A batch accepts fill, choose, toggle (value true/false string), scroll (value down/up), and one final activate or enter. Check results after a change. If review is declined, stop. When enough information is available, answer promptly.`;
+For parallel edits use {"tool":"write_many","args":{"jobs":[...]}} with 1-6 run argument objects for different tabs. Prefer scan to open and read up to 24 URLs in one call. Use open for navigation alone. You get the tab list at the start. Request tabs again only if needed. Prefer headings, compact, text or controls. Continue from more. Use run only for exact known labels with one label per step. f fill, c choose, y check, n uncheck, optional final a press or e submit. Values only for f/c. A batch accepts fill, choose, toggle (value true/false string), scroll (value down/up), and one final activate or enter. Check results after a change. If review is declined, stop. When enough information is available, answer promptly.`;
 function settings(provider,model,key){
   if(!providers.includes(provider)||!/^[-\w.:/]{1,120}$/.test(model)||model.includes('..'))throw Error('Choose a provider and enter a valid model ID.');
   if(provider==='gemini'&&!/^[-\w.]+$/.test(model))throw Error('Use the model name without the models/ prefix.');
@@ -63,7 +63,8 @@ async function run(config,task,dispatch,signal,progress,transport){
   const recent=[];let bad=0;
   for(let step=1;step<=14;step++){
     signal.throwIfAborted();progress('Thinking',step);
-    const tabs=await dispatch('vey_tabs',{});
+    // Avoid re-sending the entire browser inventory with every tool result.
+    const tabs=step===1?await dispatch('vey_tabs',{}):undefined;
     const result=await next(config,{task,step,limit:14,tabs,recent:recent.slice(-2)},signal,transport);
     signal.throwIfAborted();
     if(result.answer)return cut(result.answer,10000);
@@ -74,7 +75,8 @@ async function run(config,task,dispatch,signal,progress,transport){
       if(tool==='read'&&!result.args.view&&!result.args.diff)result.args.view='compact';
       const data=await dispatch('vey_'+tool,result.args);
       if(data?.stopped)throw Error(data.stopped);
-      recent.push({tool,tab:result.args.tab,result:JSON.stringify(data).length>15000?{truncated:true,preview:JSON.stringify(data).slice(0,14500)}:data});
+      const json=JSON.stringify(data);
+      recent.push({tool,tab:result.args.tab,result:json.length>15000?{truncated:true,preview:json.slice(0,14500)}:data});
       bad=0;
     }catch(e){
       if(tool==='write_many'||tool==='act'||tool==='run'||/declined|stop|cancel/i.test(e.message)||++bad>=2)throw e;

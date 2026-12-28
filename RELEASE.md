@@ -1,15 +1,21 @@
-## Install Vey on Windows x64
+## U Browser for Windows x64
 
-Download **Vey-Setup.exe** for a per-user installation, or extract **Vey-Portable.zip** and run Vey.exe. Both use your Vey profile in AppData. The portable build needs no installer. Vey does not change your default browser.
+Install **U-Browser-Setup.exe** or extract **U-Browser-Portable.zip** and run **UBrowser.exe**. Close the previous browser and its connector before updating. Existing Vey users keep their local profile, installation path and MCP command. Neither download changes your system default browser.
 
-Press **Ctrl+I** to open Assistant. Try `open example.com, wikipedia.org` and then `compare`. To work on a form in an AI tab, use exact field labels, for example `/do fill City = Delhi | press Search`. Check the destination and values before approving.
+## What changed
 
-## Connect an AI client
-
-In Settings, enable **Connect assistants** and copy the MCP configuration. The native Rust helper comes with the browser. **Vey.mcpb**, the standalone helper, npm archive and NuGet package are alternative ways to install that connector. They require a running copy of Vey.
+- Press **Ctrl+I** and try `scan example.com, wikipedia.org` without a model account. A single request can read up to 24 pages with six active workers.
+- To work in an existing login, sign in yourself in a personal tab. Choose **Share tab** and select the in-browser assistant or connected MCP clients. Review changes before they run. Stop sharing at any time.
+- Use **Sign in with ChatGPT** to connect through the optional OpenAI Codex component. For Claude, select **Claude & other models** with an Anthropic API key or use a compatible desktop client with **U-Browser.mcpb**.
+- Use **Ctrl+Shift+I** to open a chat website alongside a page. A web chat alone has no control over your tabs.
+- The Rust controller reuses a running process for repeated form commands. It supports batches across up to six tabs, plain-text editors and checks for text that appears after an action.
 
 ## Verification and limits
 
-This build is unsigned. Windows may show a warning. Verify the files using SHA256SUMS.txt. Install updates manually. Use a separate test profile and keep credentials, payments and private data out of AI tabs. Some sign-ins, embedded frames and custom page controls require manual handling.
+This build is unsigned and requires manual updates. Check **SHA256SUMS.txt** against your downloads. Try it in a separate Windows profile before sensitive use. Keep passwords, payment information and private content out of AI tasks. Sharing with MCP gives access to all local clients using the enabled connector.
 
-See benchmark.json for timings measured on the Windows test machine. Heading reads, full reads and form actions are separate measurements. The form fixture automatically approves the test action. Real website, user and AI response times vary.
+U Browser provides its own tools. It does not install ChatGPT or Claude Chrome extensions. Website sign-in, model access and usage limits depend on the provider. The Windows checks exercised the signed-out Codex connection and simulated model replies. Live account sessions remain unverified.
+
+See **benchmark.json** for the Windows results. Local test approvals are automatic. Model inference, human review and live website speeds vary.
+
+[Setup guide](https://github.com/uniqueopensource/Vey/blob/v0.2.0/START.txt) · [Source and instructions](https://github.com/uniqueopensource/Vey/tree/v0.2.0) · [All downloads](https://github.com/uniqueopensource/Vey/releases/tag/v0.2.0)

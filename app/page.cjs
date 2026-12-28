@@ -115,8 +115,22 @@ module.exports=function page(req) {
   if(req.mode==='resolve'){try{return scan()}catch(e){return {error:e.message}}}
   if(req.mode==='read')return scan();
   if(req.mode==='verify'){
-    const t=(document.body?.innerText||'').toLowerCase();
-    return {matched:t.includes(req.text.toLowerCase()),title:compact(document.title)};
+    const needle=req.text.toLowerCase();
+    const check=()=>({matched:(document.body?.innerText||'').toLowerCase().includes(needle),title:compact(document.title)});
+    const initial=check();
+    if(initial.matched||!req.waitMs)return initial;
+    // Wake when the result appears. Bound observation so the host can check
+    // cancellation and page identity between waits.
+    return new Promise(resolve=>{
+      let tick;
+      const done=r=>{observer.disconnect();clearTimeout(timer);clearTimeout(tick);resolve(r)};
+      const observer=new MutationObserver(()=>{
+        if(tick)return;
+        tick=setTimeout(()=>{tick=null;const r=check();if(r.matched)done(r)},20);
+      });
+      const timer=setTimeout(()=>done(check()),req.waitMs);
+      observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true});
+    });
   }
   if(req.mode==='plan'){try{return req.actions.map(a=>{
     if(a.op==='scroll')return 'Scroll '+a.value;

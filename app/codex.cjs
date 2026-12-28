@@ -12,11 +12,12 @@ const bytes=314024240;
 const downloadDigest='4c08015e6b4deec685ccf2731019f82ae2ae37b06461d3e09ec2886ad8a10a70';
 const tool={
   type:'function',name:'u_browser',deferLoading:false,
-  description:'Control U Browser AI tabs. scan opens 1–24 HTTPS urls and returns headings in one call. search opens query and returns compact results. read selects view. run uses exact labels with code f=fill c=choose y=check n=uncheck then optional a=press or e=submit. One target per letter, values for f/c only. write_many uses jobs (1–6 run objects for different tabs) in parallel. verify tests text. tabs lists accessible tabs.',
+  description:'Control U Browser AI tabs. scan opens 1–24 HTTPS urls and returns headings in one call. search opens query and returns compact results. read selects view. run uses exact labels with code f=fill c=choose y=check n=uncheck then optional a=press or e=submit. One target per letter, values for f/c only. write_many uses jobs (1–6 run objects for different tabs) in parallel. verify tests text. tabs lists accessible tabs. act uses fresh control refs from read (activate or enter last, toggle true/false, scroll up/down/top/bottom). close only AI tabs you opened when requested.',
   inputSchema:{type:'object',additionalProperties:false,required:['op'],properties:{
-    op:{type:'string',enum:['scan','search','tabs','read','read_many','write_many','run','verify','history']},
+    op:{type:'string',enum:['scan','search','tabs','read','read_many','write_many','run','act','verify','history','close']},
     tab:{type:'string'},tabs:{type:'array',items:{type:'string'}},urls:{type:'array',items:{type:'string'}},
     keep:{type:'boolean'},jobs:{type:'array',items:{type:'object',additionalProperties:false,properties:{tab:{type:'string'},code:{type:'string'},targets:{type:'array',items:{type:'string'}},values:{type:'array',items:{type:'string'}}},required:['tab','code','targets','values']}},
+    actions:{type:'array',items:{type:'object',additionalProperties:false,properties:{op:{type:'string',enum:['fill','choose','toggle','scroll','activate','enter']},ref:{type:'string'},value:{type:'string'}},required:['op']}},
     query:{type:'string'},view:{type:'string',enum:['compact','headings','controls','text']},
     filter:{type:'string'},offset:{type:'integer'},text:{type:'string'},code:{type:'string'},
     targets:{type:'array',items:{type:'string'}},values:{type:'array',items:{type:'string'}},
@@ -175,7 +176,7 @@ class Codex {
         const text=JSON.stringify(data);
         respond(true,text.length<=14000?text:JSON.stringify({truncated:true,preview:text.slice(0,13000)}));
       }catch(e){
-        if(['write_many','run'].includes(p.arguments?.op)||/declined|cancel|stop/i.test(e.message))t.refused=true;
+        if(['write_many','run','act'].includes(p.arguments?.op)||/declined|cancel|stop/i.test(e.message))t.refused=true;
         respond(false,cut(e.message));
       }finally{t.busy=false}
       return;

@@ -1,7 +1,7 @@
-VEY  /  UniqueOSS
+U Browser  /  UniqueOSS
 Windows x64
 
-Open Vey.exe. The browser includes Chromium and does not need a separate
+Open UBrowser.exe. The browser includes Chromium and does not need a separate
 installation of Node, Rust, Chrome or a browser extension.
 
 GET STARTED
@@ -9,7 +9,7 @@ GET STARTED
 Type a URL or search in the address bar. Google is the default search engine.
 Select Assistant in the toolbar to run a local command. Try these one at a time.
 
-  open example.com, wikipedia.org
+  scan example.com, wikipedia.org
   read
   headings
   compare
@@ -33,29 +33,40 @@ Type a frequent instruction and press the small bookmark beside the Run
 button. The list button loads saved instructions for review. The task text
 is stored locally in plain text after confirmation. Never save secrets.
 
-CONNECT AN ASSISTANT
+CONTROL YOUR BROWSER WITH AI
 
-1. Open the menu, then Settings and Connect assistants.
-2. Enable the local connector. Copy the configuration or command path.
-3. Add vey-mcp.exe as a local stdio MCP server in a compatible client.
-   Merge the entry into existing settings. Do not overwrite other servers.
-4. Restart that client and keep Vey running. Ask it to list Vey tabs, open
-   https://example.com and read the heading.
+Press Ctrl+I. Choose Sign in with ChatGPT to connect via OpenAI Codex.
+Approve the optional component download and complete sign-in in your default
+browser. Use Sign out of ChatGPT in the model panel to clear that sign-in.
 
-Connected assistants see only MCP tabs. The connector starts disabled and
-remembers your choice. All clients running as your Windows user share MCP
-access while enabled. Stop disconnects them. Use only trusted clients.
+For Claude, select Claude & other models and enter your Anthropic API key
+and model ID. OpenAI, Gemini and Ollama are also available. Keys stay in
+memory for this session. Providers receive tasks and page results. Account
+limits and fees may apply.
 
-IN-APP MODEL
+To use a desktop assistant instead, select Connect a desktop assistant.
+Enable the local connector and select your client. Use the generated command
+or configuration for vey-mcp.exe. A compatible client can install the
+U-Browser.mcpb bundle from the release. Keep U Browser open and try asking
+the client to open example.com in U Browser and return its heading.
 
-Open Settings and Choose a model. Pick an installed Ollama model that can
-return JSON, or supply a supported provider model ID and your own API key.
-Cloud use may incur fees. Keys are kept in memory for this run. You can use
-Vey without a key. For local Ollama, start its service on port 11434.
+To use your existing login, sign in yourself in a personal tab. Once on the
+page you need, select Share tab and choose an assistant. That assistant can
+read visible content. All local clients using the connector share MCP access.
+Use Stop sharing to revoke it. Leaving the origin also revokes access.
+Turn the connector off when finished. Its setting persists across restarts.
 
-Check the destination and values in each review dialog. Keep passwords,
-payment data, private links and confidential content out of AI tabs.
-Stop cancels pending work. It cannot undo actions a website already accepted.
+Inspect every proposed change before approval. Some actions can succeed
+even when others fail. Stop cancels pending work and revokes shares.
+It cannot undo completed actions. Keep private information, passwords,
+login pages, payment details and verification codes out of AI tasks.
+
+CHAT WEBSITES
+
+Ctrl+Shift+I opens a separate website panel. Chat sign-in alone gives no tab
+access. You can review and run a suggested quick command manually. Use the
+assistant or connector above for direct control. Some sites limit embedded
+sign-in. Use Clear chat website data in the chat panel to clear website logins.
 
 SHORTCUTS
 
@@ -68,10 +79,10 @@ Ctrl+Tab next tab       Ctrl+0 reset zoom     F11 full screen
 LIMITS OF THIS BUILD
 
 This Windows build is unsigned. Updates require a new download.
- Use a current, supported browser for sensitive work. Some Google
+Use a current, supported browser for sensitive work. Some Google
 sign-ins, streaming services, pop-ups, embedded frames and custom controls
 may not work. Chrome Sync and Chrome extensions are not included.
 
-Data is stored under %APPDATA%\Vey. Uninstalling leaves your profile in
+The existing profile path is %APPDATA%\Vey. Uninstalling leaves your profile in
 place. Use Clear browsing data in Settings before uninstalling if needed.
 See README.md in the source archive for build and verification details.

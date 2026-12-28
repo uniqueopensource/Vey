@@ -146,6 +146,8 @@ async function run(){
   v.go(ai,'https://fixture.org/fresh');await v.ready(ai,v.epoch);
   await assert.rejects(tool('act',{tab,actions:[batch[0]]}));ok(true,'obsolete reference rejected after navigation');
   ok(v.data.history.every(h=>!result.some(a=>a.url===h.url)),'AI pages excluded from history');
+  await ai.view.webContents.executeJavaScript('setTimeout(()=>document.querySelector("p").textContent="Updated later",70);true');
+  ok((await tool('verify',{tab,text:'Updated later',timeoutMs:1500})).matched,'delayed page changes detected after form updates');
   const wait=tool('verify',{tab,text:'Never shown',timeoutMs:5000});await sleep(100);v.stop();
   await assert.rejects(wait,/Stopped/);ok(true,'stop cancels waiting work');
   v.select(personal);
@@ -170,7 +172,8 @@ async function run(){
     global.fetch=async(dest,opts)=>{
       assert.equal(dest,'http://127.0.0.1:11434/api/chat');
       const payload=JSON.parse(JSON.parse(opts.body).messages[1].content);
-      assert.equal(payload.tabs.length,1);
+      if(rounds===0)assert.equal(payload.tabs.length,1);
+      else assert.equal(payload.tabs,undefined);
       if(++rounds===1)return Response.json({message:{content:JSON.stringify({tool:'read',args:{tab:payload.tabs[0].tab}})}});
       assert.match(payload.recent[0].result.text,/Recorded/);
       return Response.json({message:{content:JSON.stringify({answer:'The heading is Demo /private.'})}});

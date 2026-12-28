@@ -53,7 +53,7 @@ for(const p of Object.keys(formats)){
       actions.push(name);return name==='vey_read'?{text:'Example heading'}:[{tab}];
     },new AbortController().signal,()=>{},fake);
     assert.equal(result,'Example heading');assert.equal(seen.length,3);assert.match(seen.at(-1),/Example heading/);
-    assert.deepEqual(actions,['vey_tabs','vey_open','vey_tabs','vey_read','vey_tabs']);
+    assert.deepEqual(actions,['vey_tabs','vey_open','vey_read']);
   });
 }
 test('malformed model response cannot invoke an action',async()=>{
@@ -181,4 +181,28 @@ test('closing the compiler cancels outstanding requests without retry',async()=>
   await assert.rejects(c.run({}),/queue is full/);
   c.close();
   await Promise.all(batch.map(p=>assert.rejects(p,/canceled/)));
+});
+
+test('Codex forwards referenced controls through the normal reviewed action tool',async()=>{
+  let count=0;
+  const args={tab:'abc',actions:[{op:'fill',ref:'abcd-1',value:'Example'},{op:'activate',ref:'abcd-2'}]};
+  await dispatch({op:'act',...args},async(name,payload)=>{
+    count++;
+    assert.equal(name,'vey_act');
+    assert.deepEqual(validateOps(payload.actions).map(v=>v.op),['fill','activate']);
+    return {applied:payload.actions};
+  });
+  assert.equal(count,1);
+});
+test('model gets the inventory once and can request an updated list',async()=>{
+  const sent=[];let lists=0;
+  const account=settings('ollama','test','');
+  const results=['{"tool":"read","args":{"tab":"one"}}','{"tool":"tabs","args":{}}','{"answer":"OK"}'];
+  await run(account,'Check the page',async name=>name==='vey_tabs'?[{tab:'one',title:'Inventory '+(++lists)}]:{text:'Welcome'},new AbortController().signal,()=>{},async(_,request)=>{
+    sent.push(JSON.parse(JSON.parse(request.body).messages[1].content));
+    return Response.json(formats.ollama(results.shift()));
+  });
+  assert.equal(lists,2);assert.equal(sent[0].tabs[0].title,'Inventory 1');
+  assert.equal(sent[1].tabs,undefined);
+  assert.equal(sent[2].recent.at(-1).result[0].title,'Inventory 2');
 });
