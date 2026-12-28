@@ -44,6 +44,11 @@ function request({provider,model,key},prompt){
   return {url,headers,body,extract};
 }
 async function next(config,context,signal,transport=fetch){
+  if(config.provider==='local'){
+    const snapshot=JSON.stringify(context);
+    const content=snapshot.length<=6800?snapshot:JSON.stringify({task:context.task,step:context.step,excerpt:snapshot.slice(-3000)});
+    return parse(await config.complete([{role:'system',content:instruction},{role:'user',content}]));
+  }
   const req=request(config,JSON.stringify(context));let response;
   try{
     response=await transport(req.url,{headers:req.headers,body:JSON.stringify(req.body),method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
@@ -52,7 +57,9 @@ async function next(config,context,signal,transport=fetch){
     throw Error(e.name==='TimeoutError'?'Model timed out.':config.provider==='ollama'?'Cannot reach Ollama on this PC. Start Ollama and check your installed model.':'Could not reach your model provider.');
   }
   if(!response.ok)throw Error('Model request failed ('+response.status+'). Check your model ID, access and usage limits.');
-  const answer=req.extract(await response.json());
+  return parse(req.extract(await response.json()));
+}
+function parse(answer){
   try{
     const o=JSON.parse(answer.trim().replace(/^```(?:json)?/i,'').replace(/```$/,''));
     if(o&&typeof o==='object'&&(typeof o.answer==='string'||typeof o.tool==='string'))return o;

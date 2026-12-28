@@ -23,7 +23,8 @@ function address(q,engine='google'){
   return search(q,engine);
 }
 function search(q,e){
-  return (e==='duck'?'https://duckduckgo.com/?q=':e==='bing'?'https://www.bing.com/search?q=':'https://www.google.com/search?q=')+encodeURIComponent(cut(q,1500));
+  const bases={google:'https://www.google.com/search?q=',bing:'https://www.bing.com/search?q=',duck:'https://duckduckgo.com/?q=',brave:'https://search.brave.com/search?q=',ecosia:'https://www.ecosia.org/search?q=',yahoo:'https://search.yahoo.com/search?p=',wiki:'https://en.wikipedia.org/w/index.php?search=',u:'https://en.wikipedia.org/w/index.php?search='};
+  return (Object.hasOwn(bases,e)?bases[e]:bases.google)+encodeURIComponent(cut(q,1500));
 }
 function agentURL(s){
   const u=url(s);if(!u||u.protocol!=='https:'||u.port)return false;

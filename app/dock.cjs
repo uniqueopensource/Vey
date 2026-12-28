@@ -6,15 +6,20 @@ const {destination}=require('./portals.cjs');
 class Dock{
   constructor(browser,prefs){
     this.browser=browser;this.prefs=prefs;
-    this.session=session.fromPartition('persist:ub-chat');
+    this.session=session.fromPartition(browser.partition('persist:ub-chat'));
     this.session.setPermissionCheckHandler(()=>false);
     this.session.setPermissionRequestHandler((_wc,_p,cb)=>cb(false));
     this.session.setDevicePermissionHandler(()=>false);
-    this.session.on('will-download',e=>e.preventDefault());
+    this.blockDownload=e=>e.preventDefault();this.session.on('will-download',this.blockDownload);
     this.session.webRequest.onBeforeRequest((d,cb)=>{
       const block=(d.resourceType==='mainFrame'||/^https?:/i.test(d.url))&&!agentURL(d.url);
       cb({cancel:block});
     });
+  }
+  dispose(){
+    this.close();
+    this.session.removeListener('will-download',this.blockDownload);
+    if(this.browser.private)this.session.clearData().catch(()=>{});
   }
   info(){
     return this.view?{id:this.id,origin:this.origin,loading:this.loading,error:this.error,back:!!this.view.webContents.navigationHistory.canGoBack()}:null;

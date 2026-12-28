@@ -29,6 +29,11 @@ jobs:
           New-Item -ItemType Directory -Path $env:VEY_SHOTS
           .\Build-Windows.ps1 -Makensis $nsis
           if (Test-Path .\tests\installed.ps1) { .\tests\installed.ps1 }
+      - name: Verify Windows VPN profile and packaged inference
+        run: |
+          node tests/vpn.cjs
+          if ($LASTEXITCODE) { throw 'Windows VPN profile failed' }
+          node tests/offline.cjs
       - name: Verify optional ChatGPT component without signing in
         run: node tests/component.cjs
       - uses: actions/upload-artifact@v4
