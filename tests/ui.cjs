@@ -34,6 +34,7 @@ async function run(){
   ok(await js('document.querySelectorAll(".pin").length===6 && !document.querySelector("#home").hidden'),'home and shortcuts');
   ok(wc.getURL()==='vey://shell/index.html'&&await js('typeof window.vey.send==="function" && document.styleSheets.length>0'),'trusted app protocol and isolated preload');
   ok(!v.conn.active,'MCP starts disabled');
+  ok(typeof require('node:zlib').createZstdDecompress==='function','packaged runtime supports the optional Codex download');
   await click('.appsMenu');
   ok(await js('document.querySelectorAll(".appGrid button").length===16'),'16 Google service shortcuts');
   await click('#aiToggle');
@@ -109,17 +110,35 @@ async function run(){
   await assert.rejects(tool('run',command),/declined/);
   ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Vey"'),'Rust plans require review');
   v.confirm=async()=>true;
-  const speeds=[];
+  const speeds=[],fresh=[];
   for(let i=0;i<24;i++){
-    const start=performance.now();
-    const response=await tool('run',{...command,code:i%2?'fcna':'fcya',values:['Value'+i,i%2?'A':'B']});
-    const elapsed=performance.now()-start;
-    assert.equal(response.applied.length,4);if(i>2)speeds.push(elapsed);
+    // Measure identical commands on the same page, first after a restart
+    // then on a warm helper. Both paths cross the renderer boundary.
+    v.compiler.close();
+    for(const sample of [fresh,speeds]){
+      const start=performance.now();
+      const response=await tool('run',{...command,code:sample===fresh?'fcya':'fcna',values:[(sample===fresh?'Cold':'Value')+i,sample===fresh?'B':'A']});
+      const elapsed=performance.now()-start;
+      assert.equal(response.applied.length,4);if(i>2)sample.push(elapsed);
+    }
   }
-  speeds.sort((a,b)=>a-b);
-  timings={samples:speeds.length,medianMs:+speeds[10].toFixed(2),p95Ms:+speeds[19].toFixed(2),maxMs:+speeds[20].toFixed(2),scope:'Local fixture, fresh Rust compiler process, label resolution and four page actions. Review approved by the test harness. Excludes page load, human response and inference.'};
+  const measure=values=>{
+    values.sort((a,b)=>a-b);
+    return {samples:values.length,medianMs:+values[10].toFixed(2),p95Ms:+values[19].toFixed(2),maxMs:+values[20].toFixed(2)};
+  };
+  timings={...measure(speeds),freshProcess:measure(fresh),scope:'Local four-action form with the same labels. Fresh process then reused Rust process. Automatic test approval. Excludes page load, human response and inference.'};
   console.log('Form benchmark',JSON.stringify(timings));
   ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Value23" && document.querySelector("select").value==="A" && !document.querySelector("[type=checkbox]").checked'),'repeated Rust form commands produce expected state');
+  const engine=v.compiler.child;
+  const compiled=await Promise.all(Array.from({length:16},(_,i)=>v.compile({tab,code:'f',targets:['Title'],values:['Title '+i]})));
+  ok(engine===v.compiler.child&&compiled.every((x,i)=>x.steps[0].value==='Title '+i),'one Rust process returns ordered replies to simultaneous requests');
+  await ai.view.webContents.executeJavaScript('document.getElementById("extra").innerHTML=\'<div contenteditable="true" aria-label="Draft"></div>\'');
+  const edit={tab,code:'f',targets:['Draft'],values:['<b>Hello</b>']};
+  const edited=await tool('run',edit);
+  ok(edited.applied.length===1&&await ai.view.webContents.executeJavaScript('document.querySelector("[contenteditable]").innerHTML==="&lt;b&gt;Hello&lt;/b&gt;"'),'plain editable fields treat markup literally');
+  await ai.view.webContents.executeJavaScript('document.querySelector("[contenteditable]").addEventListener("beforeinput",e=>e.preventDefault(),{once:true})');
+  const refused=await tool('run',{...edit,values:['No change']});
+  ok(refused.applied.length===0&&refused.stopped.includes('canceled'),'canceled beforeinput stops the edit');
   const query=await tool('read',{tab,filter:'View more'});ok(query.controls.length===1,'filtered snapshot');
   await tool('act',{tab,actions:[{op:'activate',ref:query.controls[0].ref}]});
   await sleep(350);
@@ -214,6 +233,10 @@ async function run(){
   await v.command('grant',{owner:'assistant'});
   ok((await v.tool('vey_tabs',{},'assistant')).some(x=>x.shared&&x.tab===personal.id),'in-app access can be granted separately');
   await assert.rejects(tool('read',{tab:personal.id}));
+  await v.command('model',{provider:'ollama',model:'fixture'});
+  ok(!personal.grant,'a model change revokes in-app access to shared tabs');
+  await v.command('model',{disconnect:true});
+  await v.command('grant',{owner:'assistant'});
   v.go(personal,'https://second.org/away');await sleep(400);
   ok(!personal.grant,'sharing revoked on a change of origin');
   v.go(personal,'https://fixture.org/private');await v.ready(personal,v.epoch);
@@ -248,7 +271,9 @@ async function run(){
   let reviews=0;v.confirm=async()=>{reviews++;return true};
   await assert.rejects(tool('write_many',{jobs:[jobs[0],{...jobs[1],targets:['Unknown','Save draft']}]}));
   ok(reviews===0,'all selectors are resolved before bulk approval');
+  const batchStart=performance.now();
   const multi=await tool('write_many',{jobs});
+  timings.sixTabs.oneReviewedWriteMs=+(performance.now()-batchStart).toFixed(2);
   ok(multi.results.every(x=>x.applied.length===2)&&reviews===1,'six parallel form edits, each with a button click, one combined review');
   const after=await tool('read_many',{tabs:jobs.map(x=>x.tab),view:'text',filter:'Recorded'});
   ok(after.every(x=>x.text==='Recorded'),'all six postconditions verified');

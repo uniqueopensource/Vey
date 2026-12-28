@@ -139,3 +139,46 @@ test('stop prevents queued page loads',async()=>{
   await assert.rejects(pool(Array(30).fill(0),async()=>{started++;stopped=true},()=>{if(stopped)throw Error('Stopped.')}));
   assert.equal(started,1);
 });
+
+const Compiler=require('../app/compiler.cjs');
+function compilerStub(){
+  const {PassThrough}=require('node:stream'),{EventEmitter}=require('node:events');
+  const child=new EventEmitter();
+  child.stdin=new PassThrough();child.stdout=new PassThrough();
+  child.kill=()=>child.emit('close');
+  return child;
+}
+test('reused command engine keeps replies aligned across failures and chunks',async()=>{
+  const child=compilerStub(),queue=[];
+  const c=new Compiler('fixture',()=>child);
+  child.stdin.on('data',chunk=>queue.push(JSON.parse(chunk)));
+  const jobs=[c.run({tab:1}),c.run({tab:2}),c.run({tab:3})];
+  assert.deepEqual(queue,[{tab:1}]);
+  child.stdout.write('{"steps":');child.stdout.write('[]}\r\n');
+  assert.deepEqual(await jobs[0],{steps:[]});
+  child.stdout.write('{"error":"bad label"}\n');
+  await assert.rejects(jobs[1],/bad label/);
+  child.stdout.write('{"tab":3}\n');
+  assert.deepEqual(await jobs[2],{tab:3});
+  assert.deepEqual(queue,[{tab:1},{tab:2},{tab:3}]);
+  c.close();
+});
+test('corrupt response cancels queue, late replies are discarded, next request restarts',async()=>{
+  const first=compilerStub(),next=compilerStub(),children=[first,next];
+  const c=new Compiler('fixture',()=>children.shift());
+  const batch=[c.run({tab:1}),c.run({tab:2})];
+  first.stdout.write('bad\n');
+  await Promise.all(batch.map(p=>assert.rejects(p,/stopped/)));
+  const fresh=c.run({tab:3});
+  first.stdout.write('{"tab":1}\n');next.stdout.write('{"tab":3}\n');
+  assert.equal((await fresh).tab,3);
+  await assert.rejects(c.run({value:'a'.repeat(256001)}),/too long/);
+  c.close();
+});
+test('closing the compiler cancels outstanding requests without retry',async()=>{
+  const c=new Compiler('fixture',compilerStub);
+  const batch=Array.from({length:32},(_,i)=>c.run({i}));
+  await assert.rejects(c.run({}),/queue is full/);
+  c.close();
+  await Promise.all(batch.map(p=>assert.rejects(p,/canceled/)));
+});

@@ -8,6 +8,7 @@ const {setTimeout:delay}=require('node:timers/promises');
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
 const parallel=require('./parallel.cjs');
+const Compiler=require('./compiler.cjs');
 const {Codex}=require('./codex.cjs');
 const chats=require('./portals.cjs'),Dock=require('./dock.cjs');
 const UI='vey://shell/index.html';
@@ -97,7 +98,7 @@ class Vey{
     }catch{this.event('toast','Could not save changes. Check available disk space.')}
   }
   shutdown(){
-    this.exiting=true;this.dock?.close();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
+    this.exiting=true;this.compiler?.close();this.dock?.close();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
     clearTimeout(this.timer);this.persist();
     for(const t of this.tabs)this.release(t);
     for(const item of this.files.values())try{item.cancel()}catch{}
@@ -336,19 +337,32 @@ class Vey{
   }
 
   stop(){
-    this.epoch++;this.runController?.abort();
+    this.compiler?.close();this.epoch++;this.runController?.abort();
     for(const t of this.tabs){if(t.owner!=='personal'&&t.loading)this.nav(t,'stop');t.grant=null}
     this.log('Active tasks stopped');
   }
   async ready(t,epoch){
     const limit=Date.now()+12500;
-    while(t?.view&&Date.now()<limit&&(t.loading||t.view.webContents.isLoadingMainFrame())){
-      if(epoch!==this.epoch)throw Error('Stopped.');
-      await delay(100);
+    for(;;){
+      const w=t?.view?.webContents;
+      if(epoch!==this.epoch||!w||w.isDestroyed())throw Error('Stopped or closed.');
+      if(t.error)throw Error('Page unavailable: '+t.error);
+      if(!t.loading&&!w.isLoadingMainFrame())return;
+      const left=limit-Date.now();
+      if(left<=0)throw Error('Still loading. Read the tab again shortly.');
+      // Wake on Chromium's events. The fallback also notices canceled tasks
+      // when a shared personal page is loading and should not be interrupted.
+      await new Promise(resolve=>{
+        const events=['did-finish-load','did-stop-loading','did-fail-load','render-process-gone','destroyed'];
+        const wake=()=>{
+          clearTimeout(timer);
+          for(const name of events)w.removeListener(name,wake);
+          resolve();
+        };
+        const timer=setTimeout(wake,Math.min(left,300));
+        for(const name of events)w.once(name,wake);
+      });
     }
-    if(epoch!==this.epoch||!t?.view||t.view.webContents.isDestroyed())throw Error('Stopped or closed.');
-    if(t.error)throw Error('Page unavailable: '+t.error);
-    if(t.loading)throw Error('Still loading. Read the tab again shortly.');
   }
   async inspect(t,request){
     if(!t.view||t.error||!url(t.view.webContents.getURL()))throw Error('No loaded page available.');
@@ -363,18 +377,9 @@ class Vey{
     finally{clearTimeout(timer)}
   }
   compile(input){
-    // Only the bundled executable may run. User data travels through stdin.
-    return new Promise((resolve,reject)=>{
-      const child=require('node:child_process').execFile(this.mcpPath,['--compile'],{windowsHide:true,timeout:5000,maxBuffer:256000},(err,out)=>{
-        if(err)return reject(Error('The Rust command engine is unavailable. Reinstall U Browser.'));
-        try{
-          const data=JSON.parse(out);
-          if(data.error)reject(Error(data.error));else resolve(data);
-        }catch{reject(Error('Unexpected response from the command engine.'))}
-      });
-      child.stdin.on('error',()=>reject(Error('Command engine stopped.')));
-      child.stdin.end(JSON.stringify(input)+'\n');
-    });
+    if(this.exiting)throw Error('U Browser is closing.');
+    this.compiler??=new Compiler(this.mcpPath);
+    return this.compiler.run(input);
   }
   async tool(name,a,owner){
     const epoch=this.epoch,check=()=>{if(this.exiting||epoch!==this.epoch||owner==='mcp'&&!this.conn.active)throw Error('Stopped or disconnected.')};
@@ -562,6 +567,7 @@ class Vey{
         if(this.runController||this.codex.state!=='off')throw Error('Finish or disconnect the current session first.');
         if(!await this.confirm('Connect ChatGPT through Codex?', 'U Browser downloads the verified OpenAI Codex app server from GitHub if needed (78 MB download, 314 MB on disk). OpenAI handles sign-in in your default browser. Codex keeps a separate local sign-in until you sign out. Your account limits apply. This replaces your current model.','Connect'))return false;
         if(this.runController||this.exiting)throw Error('Finish the current task first.');
+        for(const tab of this.tabs)if(tab.grant?.owner==='assistant')this.revoke(tab);
         this.provider=null;
         await this.codex.connect(s=>shell.openExternal(s));
         if(this.codex.connected){this.provider={provider:'codex',model:'ChatGPT via Codex'};this.broadcast();return true}
@@ -661,7 +667,7 @@ class Vey{
         if(!text)throw Error('Type a command in the assistant first.');
         if(d.saved.some(x=>x.text===text))throw Error('This task is already saved.');
         if(d.saved.length>=30)throw Error('Remove an older saved task first.');
-        if(!await this.confirm('Save this task on this PC?', 'Only your instruction will be saved, as plain text in the Vey profile. Do not save private data or keys. Loading it will not run any commands.','Save task'))return;
+        if(!await this.confirm('Save this task on this PC?', 'Only your instruction will be saved, as plain text in the U Browser profile. Do not save private data or keys. Loading it will not run any commands.','Save task'))return;
         d.saved.unshift({id:id(),text,time:Date.now()});this.event('toast','Saved to Tasks');break;
       }
       case 'removeTask':d.saved=d.saved.filter(x=>x.id!==a.id);break;
@@ -670,6 +676,7 @@ class Vey{
       case 'model':
         if(this.runController)throw Error('Stop your current task before changing models.');
         const next=a.disconnect?null:model.settings(a.provider,cut(a.model,120),cut(a.key,600));
+        for(const tab of this.tabs)if(tab.grant?.owner==='assistant')this.revoke(tab);
         if(this.codex.state!=='off')this.codex.close();
         this.provider=next;
         this.event('toast',this.provider?'Model configured for this session':'Model disconnected');break;

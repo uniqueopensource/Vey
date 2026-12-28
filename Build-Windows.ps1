@@ -1,4 +1,4 @@
-# Rebuild Vey for Windows x64. The output path must be new.
+# Rebuild U Browser for Windows x64. The output path must be new.
 [CmdletBinding()]
 param([string]$OutputFolder = (Join-Path $PSScriptRoot "out"), [string]$Makensis = "makensis.exe")
 $ErrorActionPreference = "Stop"
@@ -53,7 +53,7 @@ try {
   }
   $ui=Get-Content -Raw $env:VEY_UI_REPORT | ConvertFrom-Json
   $data=Get-Content -Raw $env:VEY_BENCH | ConvertFrom-Json
-  if (!$ui.complete -or $ui.passed -lt 84 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
+  if (!$ui.complete -or $ui.passed -lt 93 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
   $data | Add-Member -NotePropertyName form -NotePropertyValue $ui.timings
   $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
   node pack/build.mjs $runtime $target $bridge

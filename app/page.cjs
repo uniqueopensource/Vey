@@ -64,7 +64,7 @@ module.exports=function page(req) {
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
       for(let e=walker.nextNode();e&&(resolving||found.length<=limit);e=walker.nextNode()){
         if(e.shadowRoot)walk(e.shadowRoot);
-        if(!e.matches('a[href],button,input,textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=combobox],[role=textbox],[contenteditable=true]')||!shown(e))continue;
+        if(!e.matches('a[href],button,input,textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=combobox],[role=textbox],[contenteditable=true],[contenteditable=""],[contenteditable=plaintext-only]')||!shown(e))continue;
         const name=label(e),key=name.toLowerCase();
         if(resolving&&!wanted.has(key)||filter&&!key.includes(filter))continue;
         if(resolving&&wanted.get(key))throw Error('Ambiguous label. Use a fresh control reference.');
@@ -139,6 +139,18 @@ module.exports=function page(req) {
         if(!['checkbox','radio'].includes(e.type))throw Error('Expected checkbox or radio.');
         if(e.checked!==(a.value==='true'))e.click();
         if(e.checked!==(a.value==='true'))throw Error('Toggle did not change.');
+      }else if(a.op==='fill'&&e.isContentEditable&&e.hasAttribute('contenteditable')){
+        // Only replace plain content. Rich editors and nested widgets can have
+        // their own document model and require direct interaction.
+        const plain=()=>!Array.from(e.children).some(c=>c.localName!=='br');
+        if(!plain())throw Error('This editor contains formatted content. Please edit it yourself.');
+        e.focus({preventScroll:true});
+        const options={bubbles:true,composed:true,inputType:'insertReplacementText',data:a.value};
+        if(!e.dispatchEvent(new InputEvent('beforeinput',{...options,cancelable:true})))throw Error('The editor canceled the change.');
+        if(get(a.ref)!==e||!e.isContentEditable||!plain())throw Error('The editor changed. Read again.');
+        e.textContent=a.value;
+        e.dispatchEvent(new InputEvent('input',options));
+        if(!e.isConnected||e.textContent!==a.value)throw Error('Value rejected by editor.');
       }else{
         let val=a.value;
         if(a.op==='choose'){
