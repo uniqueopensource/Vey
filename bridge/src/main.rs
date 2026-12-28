@@ -167,6 +167,7 @@ fn reply(raw: &[u8]) -> Option<Value> {
             result["ttlMs"] = json!(0);
             result["cacheScope"] = json!("private");
         }
+        result["resultType"] = json!("complete");
         result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":info});
     }
     Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
@@ -245,6 +246,17 @@ mod tests {
             )["result"]["isError"],
             false
         );
+    }
+    #[test]
+    fn complete_results() {
+        let meta = json!({"io.modelcontextprotocol/protocolVersion":VERSIONS[0]});
+        for method in ["server/discover", "tools/list", "tools/call", "ping"] {
+            let p = json!({"_meta":meta,"name":"vey_patterns","arguments":{"query":"fill"}});
+            let r = request(method, p);
+            assert_eq!(r["result"]["resultType"], "complete");
+        }
+        let legacy = request("tools/list", json!({}));
+        assert!(legacy["result"].get("resultType").is_none());
     }
     #[test]
     fn framing() {
