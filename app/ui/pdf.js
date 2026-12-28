@@ -72,7 +72,7 @@ async function drawPDF(){
     perform(()=>editPDF('text',{x,y}));
   });
   el('stage').replaceChildren(canvas);
-  el('tools').innerHTML=buttons([['prev','‹'],['next','›']])+'<span>'+num+' / '+preview.numPages+'</span>'+buttons([['text','Add text'],['blank','+ Page'],['merge','Merge'],['organize','Extract / reorder'],['delete','Delete'],['rotate','Rotate'],['crop','Crop'],['numbers','Number'],['watermark','Watermark'],['undo','Undo'],['redo','Redo']]);
+  el('tools').innerHTML=buttons([['prev','‹'],['next','›']])+'<span>'+num+' / '+preview.numPages+'</span>'+buttons([['text','Add text'],['draw','Draw / sign'],['blank','+ Page'],['merge','Merge'],['organize','Extract / reorder'],['delete','Delete'],['rotate','Rotate'],['crop','Crop'],['numbers','Number'],['watermark','Watermark'],['undo','Undo'],['redo','Redo']]);
   for(const [name,off] of [['prev',num===1],['next',num===preview.numPages],['undo',!pdfUndo.length],['redo',!pdfFuture.length]])el('tools').querySelector('[data-action="'+name+'"]').disabled=off;
 }
 async function setPDF(bytes,saveUndo=true){
@@ -89,6 +89,7 @@ async function setPDF(bytes,saveUndo=true){
   await drawPDF();
 }
 async function editPDF(action,point){
+  if(action==='draw')return markup();
   if(action==='prev'||action==='next'){num+=action==='prev'?-1:1;await drawPDF();el('stage').scrollTop=0;return}
   if(action==='undo'||action==='redo'){
     const past=action==='undo'?pdfUndo:pdfFuture;
@@ -154,6 +155,8 @@ async function pdfText(doc){
 }
 async function exportPDF(choice){
   if(choice==='pdf')return pdfData;
+  if(choice==='ocr')return enc(await recognize((await pageImage(preview,num,2)).canvas));
+  if(choice==='compare')return compareText();
   if(['docx','xlsx','txt','csv','md'].includes(choice)){
     const pages=await pdfText(preview),text=pages.join('\n\n');
     if(choice==='docx')return writeWord(text.split('\n').map(line=>[{text:line}]));
@@ -193,4 +196,77 @@ async function exportPDF(choice){
   }
   if(choice==='pptx')return writeSlides(slides);
   return fflate.zipSync(files,{level:1});
+}
+
+async function recognize(image){
+  const base=new URL('./vendor/',location.href).href;
+  let worker,timer;
+  status('Reading English text on this PC…');
+  const process=async()=>{
+    worker=await Tesseract.createWorker('eng',1,{
+      workerPath:base+'ocr-worker.js',corePath:base+'ocr-core.js',langPath:base.replace(/\/$/,''),
+      cacheMethod:'none',workerBlobURL:false,gzip:true
+    });
+    const result=await worker.recognize(image);
+    const text=result.data.text.trim();
+    if(!text)throw Error('No English text recognized. Try a clearer image.');
+    return text;
+  };
+  try{return await Promise.race([process(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Local OCR timed out. Try a smaller page.')),70000)})])}
+  finally{clearTimeout(timer);await worker?.terminate()}
+}
+async function markup(){
+  const current=el('stage').querySelector('canvas');
+  if(!current)return;
+  const copy=document.createElement('canvas');
+  copy.width=current.width;copy.height=current.height;copy.className='page';
+  const ctx=copy.getContext('2d');ctx.drawImage(current,0,0);
+  copy.style.touchAction='none';copy.style.cursor='crosshair';
+  current.replaceWith(copy);
+  const bar=el('tools');
+  bar.innerHTML='<span>Draw on this page</span><select id="marktype"><option value="ink">Ink / signature</option><option value="highlight">Highlight</option><option value="block">Black rectangle</option></select><button id="commitInk" class="dark">Apply drawing</button><button id="cancelInk">Cancel</button>';
+  status('This page becomes an image. A drawing has no digital certificate.');
+  const pos=e=>{const r=copy.getBoundingClientRect();return [(e.clientX-r.left)*copy.width/r.width,(e.clientY-r.top)*copy.height/r.height]};
+  let from,saved;
+  copy.onpointerdown=e=>{
+    from=pos(e);copy.setPointerCapture(e.pointerId);
+    if(el('marktype').value!=='ink')saved=ctx.getImageData(0,0,copy.width,copy.height);
+    ctx.beginPath();ctx.moveTo(...from);ctx.strokeStyle='#122763';ctx.lineWidth=3;ctx.lineCap='round';
+  };
+  copy.onpointermove=e=>{
+    if(!from)return;
+    const [x,y]=pos(e);
+    if(saved){
+      ctx.putImageData(saved,0,0);ctx.fillStyle=el('marktype').value==='block'?'#000':'rgba(255,222,35,.4)';
+      ctx.fillRect(...from,x-from[0],y-from[1]);
+    }else{ctx.lineTo(x,y);ctx.stroke()}
+  };
+  copy.onpointerup=copy.onpointercancel=()=>{from=null;saved=null};
+  el('cancelInk').onclick=()=>perform(async()=>{await drawPDF();status(dirty?'Unsaved changes':'On this PC')});
+  el('commitInk').onclick=()=>perform(async()=>{
+    const input=await PDFDocument.load(pdfData),doc=await PDFDocument.create();
+    const dim=(await preview.getPage(num)).getViewport({scale:1});
+    for(let i=0;i<input.getPageCount();i++){
+      if(i===num-1){
+        const img=await doc.embedPng(await bitmap(copy,'png'));
+        doc.addPage([dim.width,dim.height]).drawImage(img,{x:0,y:0,width:dim.width,height:dim.height});
+      }else doc.addPage((await doc.copyPages(input,[i]))[0]);
+    }
+    await setPDF(await doc.save());
+  });
+}
+async function compareText(){
+  const [other]=await request('attach');
+  if(!other)return;
+  const doc=await parsePDF(other.data);
+  try{
+    const a=await pdfText(preview),b=await pdfText(doc),lines=[];
+    for(let i=0;i<Math.max(a.length,b.length);i++){
+      if(a[i]===b[i])continue;
+      const before=(a[i]||'').split('\n'),after=(b[i]||'').split('\n');
+      lines.push('Page '+(i+1));
+      for(let j=0;j<Math.max(before.length,after.length);j++)if(before[j]!==after[j])lines.push('− '+(before[j]??''),'+ '+(after[j]??''));
+    }
+    return enc(lines.length?lines.join('\n'):'No differences in extracted text.');
+  }finally{await tasks.get(doc)?.destroy?.()}
 }

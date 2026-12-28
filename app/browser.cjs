@@ -24,10 +24,11 @@ const assets=new Map(Object.entries({
 }));
 async function serveUI(request){
   const u=new URL(request.url);
-  const vendor=/^\/vendor\/(?:pdf\.mjs|worker\.mjs|zip\.js|pdf-lib\.js|(?:standard_fonts|cmaps|wasm)\/[a-z0-9_-]+\.[a-z0-9]+)$/i.test(u.pathname);
+  const vendor=/^\/vendor\/(?:ocr(?:-core|-worker)?\.js|eng\.traineddata\.gz|pdf\.mjs|worker\.mjs|zip\.js|pdf-lib\.js|(?:standard_fonts|cmaps|wasm)\/[a-z0-9_-]+\.[a-z0-9]+)$/i.test(u.pathname);
   const type=vendor?(/\.m?js$/.test(u.pathname)?'text/javascript':u.pathname.endsWith('.wasm')?'application/wasm':'application/octet-stream'):assets.get(u.pathname);
   if(request.method!=='GET'||u.protocol!=='vey:'||u.host!=='shell'||u.username||u.password||u.search||!type)return new Response(null,{status:404});
-  const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1)));
+  const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1))).catch(()=>null);
+  if(!bytes)return new Response(null,{status:404});
   return new Response(bytes,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
 }
 const prefs=Object.freeze({sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:false,webviewTag:false,webSecurity:true,allowRunningInsecureContent:false,navigateOnDragDrop:false,spellcheck:true,devTools:false});

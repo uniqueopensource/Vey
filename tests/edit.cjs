@@ -51,6 +51,8 @@ module.exports=async function editTests(v,root,ok){
     const tests=await js('(async()=>{const results={};for(const kind of ["jpg","png","webp","jpgs","pngs","docx","txt","csv","xlsx","pptx","split","md"]){const data=await convert(kind);results[kind]=data?.length||0}return results})()');
     ok(Object.values(tests).every(n=>n>0),'PDF to images, image ZIP, documents, slides, text and individual page PDFs');
     ok(await js('(async()=>{const jpg=await convert("jpg");const doc=await PDFDocument.load(await picturesPDF([jpg,jpg]));return doc.getPageCount()===2})()'),'multiple pictures to one PDF');
+    const ocr=await js('(async()=>{const c=document.createElement("canvas");c.width=700;c.height=130;const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,700,130);x.fillStyle="black";x.font="64px Arial";x.fillText("LOCAL TEST",32,88);return recognize(c)})()');
+    ok(ocr.includes('LOCAL')&&ocr.includes('TEST'),'English OCR from bundled data');
     v.close(v.current);reader=dest;js=await launch('openEditor','pdf');
     ok(await js('pdfText(preview).then(p=>p.length===2&&p[0].includes("Local edits"))'),'reopen edited PDF after Save as');
     v.close(v.current);

@@ -8,7 +8,12 @@ module.exports=async function tools(b,ok){
   const template=pageMenu.template(b,t,{isEditable:true,inputFieldType:'plainText',selectionText:'Test',editFlags:{}});
   const titles=Menu.buildFromTemplate(template).items.map(x=>x.label);
   ok(['Inspect','View page source','Paste as plain text','Writing direction','Spell check','Help me write','Ask ChatGPT','Emoji'].every(x=>titles.includes(x)),'right-click menu and editor commands');
-  ok(t.view.webContents.getLastWebPreferences().devTools&&!b.window.webContents.getLastWebPreferences().devTools,'only public page views allow developer tools');
+  await b.command('inspect');
+  for(let i=0;i<80&&!t.view.webContents.isDevToolsOpened();i++)await new Promise(r=>setTimeout(r,60));
+  const opened=t.view.webContents.isDevToolsOpened();
+  t.view.webContents.closeDevTools();
+  b.window.webContents.openDevTools({mode:'right'});await new Promise(r=>setTimeout(r,180));
+  ok(opened&&!b.window.webContents.isDevToolsOpened(),'only personal web content opens Chrome developer tools');
   for(const source of [true,false]){
     await b.command('reading',{source});
     const tab=b.current;

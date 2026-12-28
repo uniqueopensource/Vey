@@ -342,10 +342,12 @@ async function run(){
   ok(personal.zoom===110&&personal.view.webContents.getZoomFactor()>1,'zoom controls');
   v.close(personal);v.restore();await v.ready(v.current,v.epoch);
   ok(v.current.url===personal.url,'reopen closed tab');
-  await require('./tools.cjs')(v,ok);
+  const failures=[];
+  try{await require('./tools.cjs')(v,ok)}catch(e){failures.push(e.stack);v.driver.stop()}
   await v.command('clearData',{});
   ok(v.tabs.length===1&&!v.current.url&&!v.data.history.length&&v.data.bookmarks.length===1,'clear browsing data retains bookmarks');
-  await require('./edit.cjs')(v,root,ok);
+  try{await require('./edit.cjs')(v,root,ok)}catch(e){failures.push(e.stack)}
+  if(failures.length)throw Error(failures.join(' | '));
   const first=v.current,second=v.add();
   await v.command('group',{tabs:[first.id,second.id],op:'create',name:'Research'});
   await v.command('group',{id:first.group.id,op:'collapse'});await sleep(190);

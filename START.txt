@@ -9,6 +9,7 @@ GET STARTED
 Type a URL or search in the address bar. Google is the default search engine.
 Select Assistant in the toolbar to run a local command. Try these one at a time.
 
+  test browser
   scan example.com, wikipedia.org
   read
   headings
@@ -33,11 +34,45 @@ Type a frequent instruction and press the small bookmark beside the Run
 button. The list button loads saved instructions for review. The task text
 is stored locally in plain text after confirmation. Never save secrets.
 
+PROFILES, SEARCH AND TAB GROUPS
+
+Choose the profile initial on the toolbar to make or switch profiles. Each
+profile has its own bookmarks and website logins. Open Google sign-in from
+Profiles. Ctrl+Shift+N creates a separate Incognito window. Downloads stay
+on disk. Group tabs from the layers icon or by right-clicking a tab.
+
+Use the arrow beside the search icon to change engines. U Search ranks local
+matches and sends your submitted terms to Wikipedia for additional results.
+Click a provider on the results page to search the wider web.
+
+OFFLINE AI AND FILES
+
+Open Assistant, then Offline models. Download a Qwen model from Hugging Face.
+Select Chat offline to keep the conversation on this PC. Choose Browser tasks
+to allow site access. The first response includes verification and loading.
+Remove a weight file with Remove in Offline models.
+
+Press Ctrl+O to open a trusted PDF, DOCX, XLSX, image or text file. Choose
+File tools to create a new file. Click the page to type on a PDF. Choose a
+format and Export to convert. Ctrl+S saves. Ctrl+Shift+S saves a copy.
+Keep your originals. The editors support simple text and sheets. Formatting,
+charts, formulas and other features may change. Compression flattens pages.
+
+NETWORK
+
+Open the shield icon to use Windows VPN. Your VPN provider supplies the
+server and sign-in. Routing can affect the whole device. Closing U Browser
+does not disconnect Windows VPN. The activity icon shows download speed
+and offers a manual speed test using 10 MB from Cloudflare.
+
 CONTROL YOUR BROWSER WITH AI
 
 Press Ctrl+I. Choose Sign in with ChatGPT to connect via OpenAI Codex.
 Approve the optional component download and complete sign-in in your default
-browser. Use Sign out of ChatGPT in the model panel to clear that sign-in.
+browser. Type test browser for a local check without a model.
+Enter starts a task directly. Prompts and accessible AI tab information
+can go to the connected provider. You still review page changes.
+Use Sign out of ChatGPT in the model panel to clear that sign-in.
 
 For Claude, select Claude & other models and enter your Anthropic API key
 and model ID. OpenAI, Gemini and Ollama are also available. Keys stay in
@@ -63,10 +98,17 @@ login pages, payment details and verification codes out of AI tasks.
 
 CHAT WEBSITES
 
-Ctrl+Shift+I opens a separate website panel. Chat sign-in alone gives no tab
+The chat icon opens a separate website panel. Chat sign-in alone gives no tab
 access. You can review and run a suggested quick command manually. Use the
 assistant or connector above for direct control. Some sites limit embedded
 sign-in. Use Clear chat website data in the chat panel to clear website logins.
+
+DEVELOPER TOOLS
+
+On a personal website press F12 to inspect, Ctrl+U for an HTML snapshot
+or Alt+Shift+R for reading mode. In Developer tools, enter a test origin
+you control and choose Start local testing. Copy the private Selenium URL
+to your test program and stop the session when finished.
 
 SHORTCUTS
 

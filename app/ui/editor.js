@@ -105,6 +105,7 @@ async function textPDF(lines){
 async function convert(format){
   if(mode==='pdf')return exportPDF(format);
   if(mode==='image'){
+    if(format==='ocr')return enc(await recognize(el('picture')));
     if(format==='pdf')return picturesPDF(sourceFrames);
     return bitmap(el('picture'),format==='smaller'?'jpg':format,format==='smaller'?.62:.92);
   }
@@ -126,7 +127,7 @@ async function storeFile(action){
   const exporting=action==='export';
   const format=exporting?el('format').value:mode==='sheet'?(record.kind==='csv'&&sheets.length===1?'csv':'xlsx'):mode==='word'?(['txt','md'].includes(record.kind)?record.kind:'docx'):mode==='image'?'png':'pdf';
   if(format==='compress'&&!await ask('Compress a PDF',[],'Creates a smaller image-based copy if possible. Searchable text, links and interactive fields will be lost.'))return;
-  const suffix=({compress:'pdf',split:'zip',jpgs:'zip',pngs:'zip',smaller:'jpg'})[format]||format;
+  const suffix=({ocr:'txt',compare:'txt',compress:'pdf',split:'zip',jpgs:'zip',pngs:'zip',smaller:'jpg'})[format]||format;
   const data=await convert(format);
   const filename=await request('save',{format:suffix,data,as:action!=='save',export:exporting});
   if(!filename)return status(dirty?'Unsaved changes':'Canceled');
@@ -136,6 +137,7 @@ async function storeFile(action){
   status('Saved '+filename+' · '+Math.ceil(data.byteLength/1024)+' KB'+(dirty?' · Original unsaved':''));
 }
 async function action(name){
+  if(el('commitInk'))throw Error('Apply or cancel your drawing first.');
   if(['save','saveAs','export'].includes(name))return storeFile(name);
   if(name==='print')return request('print');
   if(mode==='pdf')return editPDF(name);
@@ -166,12 +168,12 @@ async function init(){
   }
   if(kind==='pdf'){
     mode='pdf';
-    formats(['jpg|Current page · JPG','png|Current page · PNG','webp|Current page · WebP','jpgs|All pages · JPG ZIP','pngs|All pages · PNG ZIP','compress|Compress PDF','split|Split to PDFs · ZIP','docx|Word · text','xlsx|Excel · extracted cells','pptx|Slides · images','csv','txt','md|Markdown · text'],'Click a page to type. Save as preserves your original. Office export uses selectable text or page images.');
+    formats(['jpg|Current page · JPG','png|Current page · PNG','webp|Current page · WebP','jpgs|All pages · JPG ZIP','pngs|All pages · PNG ZIP','compress|Compress PDF','split|Split to PDFs · ZIP','docx|Word · text','xlsx|Excel · extracted cells','pptx|Slides · images','csv','txt','md|Markdown · text','ocr|English OCR · current page','compare|Compare PDF text'],'Click a page to type. Save as preserves your original. Office export uses selectable text or page images.');
     if(data)await setPDF(data,false);
     else{const doc=await PDFDocument.create();doc.addPage([595,842]);await setPDF(await doc.save(),false)}
   }else if(['png','jpg','jpeg','webp'].includes(kind)){
     mode='image';sourceFrames=[data];const canvas=await imageCanvas(data);canvas.id='picture';el('stage').append(canvas);
-    formats(['pdf','png','jpg','webp','smaller|Compress to JPG'],'Additional images are used in the PDF export. Images use a white background and up to 5,200 pixels per side.');
+    formats(['pdf','png','jpg','webp','smaller|Compress to JPG','ocr|English OCR · text'],'Additional images are used in the PDF export. Images use a white background and up to 5,200 pixels per side.');
     el('tools').innerHTML=buttons([['attach','Add more images to PDF']]);
   }else if(['xlsx','csv'].includes(kind))sheetArea(kind==='xlsx'&&data?readSheets(data):[{name:'Sheet1',rows:data?fromCsv(dec(data)):[]}]);
   else if(kind==='docx')wordArea(data?readWord(data):[]);
@@ -193,6 +195,7 @@ el('stage').addEventListener('paste',e=>{
   if(mode==='word'){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
 });
 document.addEventListener('keydown',e=>{
+  if(el('commitInk'))return;
   if(mode&&e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();perform(()=>storeFile(e.shiftKey?'saveAs':'save'))}
 });
 document.addEventListener('mousedown',e=>{if(mode==='word'&&e.target.closest('nav button'))e.preventDefault()});
