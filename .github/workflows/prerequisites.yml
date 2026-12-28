@@ -1,0 +1,48 @@
+name: Verify model catalog and Windows support
+on:
+  push:
+    branches: ['verify/local-prerequisites']
+permissions:
+  contents: read
+jobs:
+  support:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check public GGUF artifacts, runtime and Windows VPN support
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          @'
+          const list=['Qwen/Qwen3-0.6B-GGUF','Qwen/Qwen3-1.7B-GGUF','Qwen/Qwen3-4B-GGUF','Qwen/Qwen2.5-0.5B-Instruct-GGUF','Qwen/Qwen2.5-1.5B-Instruct-GGUF','bartowski/SmolLM2-135M-Instruct-GGUF','HuggingFaceTB/SmolLM2-135M-Instruct-GGUF','Qwen/Qwen3-8B-GGUF'];
+          Promise.all(list.map(async repo=>{
+            try{
+              const resp=await fetch('https://huggingface.co/api/models/'+repo+'?blobs=true',{signal:AbortSignal.timeout(30000)});
+              if(!resp.ok)throw Error('Status '+resp.status);
+              const data=await resp.json();
+              const files=data.siblings.filter(x=>/q4_k_m\.gguf$/i.test(x.rfilename));
+              console.log('MODEL '+JSON.stringify([repo,data.sha,data.cardData?.license,files.length?files:data.siblings.slice(1,2)]));
+            }catch(e){console.log('CATALOG '+repo+' '+e.message)}
+          }));
+          '@ | node
+          $url='https://github.com/ggml-org/llama.cpp/releases/download/b13743/llama-b13743-bin-win-cpu-x64.zip'
+          Invoke-WebRequest -Uri $url -OutFile backend.zip
+          if ((Get-FileHash backend.zip).Hash -ne 'd354478ffd7e390a97d56469e6d039cb6a3f83fee4152f612cd6c8afb0f153cb') { throw 'Wrong backend digest' }
+          Expand-Archive backend.zip runtime
+          Write-Host ('FILES '+((Get-ChildItem runtime -File -Recurse | Select-Object -ExpandProperty Name) -join ','))
+          $engine=(Get-ChildItem runtime -Recurse -Filter 'llama-server.exe').FullName
+          & $engine --version
+          if ($LASTEXITCODE) { throw 'Runtime did not start' }
+          Write-Host "RAS $([bool](Get-Command rasphone.exe)) $([bool](Get-Command rasdial.exe))"
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable Windows only.' }
+          $name='U Browser example '+[guid]::NewGuid().ToString('N')
+          try {
+            Add-VpnConnection -Name $name -ServerAddress 'vpn.example.org' -TunnelType Ikev2 -AuthenticationMethod Eap -EncryptionLevel Required -SplitTunneling:$false -Force
+            $v=Get-VpnConnection -Name $name
+            Write-Host "VPNTEST $($v.TunnelType) $($v.ConnectionStatus) $($v.SplitTunneling) $($v.EncryptionLevel)"
+          } finally {
+            if (Get-VpnConnection -Name $name -ErrorAction SilentlyContinue) { Remove-VpnConnection -Name $name -Force }
+          }
