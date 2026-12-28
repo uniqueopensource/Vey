@@ -3,42 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Vey is a Windows browser for people and AI assistants. Read several tabs and edit forms by name with a local Rust connector.">
+<meta name="description" content="U Browser for Windows lets you connect ChatGPT through Codex, Claude or a local model. Read up to 24 pages per request and review form changes across six tabs.">
 <meta name="theme-color" content="#f9f9fd">
-<title>Vey · A Windows browser for AI assistants</title>
+<title>U Browser for Windows · UniqueOSS</title>
+<link rel="canonical" href="https://uniqueopensource.github.io/Vey/">
+<meta property="og:title" content="U Browser for Windows">
+<meta property="og:description" content="Read multiple tabs, fill forms by name and review changes together.">
+<meta property="og:image" content="https://uniqueopensource.github.io/Vey/u-browser.jpg">
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./vey.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="./"><img src="./mark.svg" alt="" width="31" height="31">Vey</a>
-  <nav aria-label="Project"><a href="#commands">Commands</a><a href="https://github.com/uniqueopensource/Vey#connecting-claude-codex-and-other-mcp-clients">Connect AI</a><a href="https://github.com/uniqueopensource/Vey">GitHub ↗</a></nav>
+  <a class="brand" href="./"><img src="./mark.svg" alt="" width="31" height="31">U Browser</a>
+  <nav aria-label="Project"><a href="#commands">Commands</a><a href="#connect">Connect AI</a><a href="https://github.com/uniqueopensource/Vey">GitHub ↗</a></nav>
 </header>
 <main>
   <section class="intro">
     <div class="eyebrow">UniqueOSS &nbsp; / &nbsp; Windows x64</div>
-    <h1>Give your assistant<br>a browser of its own<span>.</span></h1>
-    <p>Read six tabs together. Fill forms by field name. Review changes before they run, with your personal tabs kept separate.</p>
+    <h1>Read and edit tabs<br>with your AI assistant<span>.</span></h1>
+    <p>Read up to 24 pages in one request. Fill forms across six tabs with one review. You choose which signed-in tabs to share.</p>
     <div class="links">
-      <a class="primary" href="https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/Vey-Setup.exe"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z"/></svg>Download for Windows</a>
-      <a class="alt" href="https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/Vey-Portable.zip">Portable ZIP ↓</a>
+      <a class="primary" href="https://github.com/uniqueopensource/Vey/releases/latest/download/U-Browser-Setup.exe"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z"/></svg>Download for Windows</a>
+      <a class="alt" href="https://github.com/uniqueopensource/Vey/releases/latest/download/U-Browser-Portable.zip">Portable ZIP ↓</a>
     </div>
-    <small>Unsigned build · Manual updates · <a href="https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/SHA256SUMS.txt">SHA-256 checksums</a></small>
+    <small>Unsigned build · Manual updates · <a href="https://github.com/uniqueopensource/Vey/releases/latest/download/SHA256SUMS.txt">SHA-256 checksums</a></small>
   </section>
-  <figure><img src="./vey.png" alt="The Vey new tab page with Google search and the Assistant panel open" width="1430" height="924"></figure>
+  <figure><img src="./u-browser.jpg" alt="The U Browser new tab page with Google search and the Assistant panel open" width="1430" height="924"></figure>
+  <section id="connect" class="split">
+    <div><div class="eyebrow">Inside U Browser</div><h2>Choose your assistant</h2><p>Press <kbd>Ctrl</kbd> + <kbd>I</kbd>. Sign in with ChatGPT through the optional Codex component, enter an Anthropic API key for Claude, or connect a model running on your PC with Ollama.</p></div>
+    <div><div class="eyebrow">On a page you trust</div><h2>Share just one tab</h2><p>Sign in to a website yourself. Click <strong>Share tab</strong> to let your assistant work on that page. Read the proposed edits before approving. Choose <strong>Stop sharing</strong> when you’re done.</p></div>
+  </section>
   <section id="commands" class="split">
     <div><div class="eyebrow">Quick start</div><h2>Try three commands</h2><p>Open Assistant with <kbd>Ctrl</kbd> + <kbd>I</kbd>. Enter each line separately. These commands run on your PC without a model account.</p></div>
-    <div class="commands"><code>open example.com, wikipedia.org</code><code>compare</code><code>headings</code></div>
+    <div class="commands"><code>scan example.com, wikipedia.org</code><code>compare</code><code>headings</code></div>
   </section>
   <section class="split">
-    <div><div class="eyebrow">Form controls</div><h2>Use the names on the page</h2><p>On an AI tab with a City field and Search button, try this example. Vey asks you to review the change. Ambiguous labels stop the command.</p></div>
+    <div><div class="eyebrow">Form controls</div><h2>Use the names on the page</h2><p>On an AI tab with a City field and Search button, try this example. U Browser asks you to review the change. Ambiguous labels stop the command.</p></div>
     <div class="commands"><code>/do fill City = Delhi | press Search</code></div>
   </section>
   <section class="split">
-    <div><div class="eyebrow">Bring your assistant</div><h2>Connect through MCP</h2><p>In Settings, open Connect assistants. Copy the configuration into a trusted desktop client, or install the Windows bundle. Keep Vey open while using it.</p></div>
-    <div class="more"><a href="https://github.com/uniqueopensource/Vey/releases/download/v0.1.1/Vey.mcpb">MCP bundle ↓</a><a href="https://github.com/uniqueopensource/Vey#rust-form-commands">Command reference ↗</a><a href="https://github.com/uniqueopensource/Vey/blob/main/VERIFICATION.md">Performance and test coverage ↗</a></div>
+    <div><div class="eyebrow">Bring your assistant</div><h2>Connect through MCP</h2><p>Choose Connect a desktop assistant, enable the local connector and select your client. Copy its settings, prepare a local Codex plugin or install the bundle in Claude Desktop. Keep U Browser open. Turn off the connector when you finish.</p></div>
+    <div class="more"><a href="https://github.com/uniqueopensource/Vey/releases/latest/download/U-Browser.mcpb">U Browser MCP bundle ↓</a><a href="https://github.com/uniqueopensource/Vey#connecting-claude-codex-and-other-mcp-clients">Connection guide ↗</a><a href="https://github.com/uniqueopensource/Vey#rust-form-commands">Command reference ↗</a><a href="https://github.com/uniqueopensource/Vey/blob/main/VERIFICATION.md">Performance and test coverage ↗</a></div>
   </section>
-  <aside>Keep credentials and payment information out of AI tabs. Some Google sign-ins and embedded controls require manual interaction. Provider fees may apply when you connect a cloud model. <a href="https://github.com/uniqueopensource/Vey#storage-and-limits">Storage and limitations</a></aside>
+  <aside>The chat website panel is separate from tab control. U Browser uses its own tools and does not run ChatGPT or Claude Chrome extensions. Some websites restrict sign-in. Keep credentials, payments and private content out of shared tabs. Local MCP clients share connector access. Provider fees may apply. <a href="https://github.com/uniqueopensource/Vey#storage-and-limits">Storage and limitations</a></aside>
 </main>
 <footer><a href="https://uniqueoss.com/">UniqueOSS</a><a href="https://github.com/uniqueopensource/Vey/releases">All releases</a><a href="https://github.com/uniqueopensource/Vey/issues">Report a problem</a></footer>
 </body></html>
