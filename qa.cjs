@@ -4,6 +4,7 @@ const {app,Menu,session,ipcMain}=require('electron'),fs=require('node:fs'),path=
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'U-quick-'));
 app.setPath('userData',dir);
 const log=(...args)=>fs.appendFileSync('qa.log',args.join(' ')+'\n');
+global.log=log;
 const ok=(c,name)=>{log(c?'PASS':'FAIL',name);if(!c)throw Error(name)};
 app.on('web-contents-created',(_,wc)=>wc.on('console-message',e=>log('LOG',e.level,e.message.slice(0,200))));
 app.whenReady().then(async()=>{
