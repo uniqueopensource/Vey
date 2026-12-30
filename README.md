@@ -5,6 +5,8 @@
 
 **Browse with an assistant in the same window.** Read up to 24 pages in one request. Fill forms by field name and review changes across six tabs together. Share a signed-in tab only when you choose.
 
+If U Browser is useful to you, please [star the repository](https://github.com/uniqueopensource/Vey) so other Windows users can find it. Bug reports and ideas are welcome in [issues](https://github.com/uniqueopensource/Vey/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test.
+
 [Download page](https://uniqueopensource.github.io/Vey/) · [Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
 
 U Browser uses Chromium for web pages and Rust for local command compilation and the MCP connector. Your personal tabs, chat panel, in-browser assistant and local MCP clients use separate browsing sessions by default. This Windows x64 build is unsigned and receives updates by manual download.
