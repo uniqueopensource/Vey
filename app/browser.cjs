@@ -158,7 +158,6 @@ class Vey{
     ses.on('will-download',onDownload);this.hooks.push([ses,onDownload]);
     ses.webRequest.onBeforeRequest((d,cb)=>{
       const main=d.resourceType==='mainFrame';
-      if(d.url.startsWith('devtools:')&&main)global.log('NAV',d.webContentsId,d.url.slice(0,85));
       // Chromium serves the inspector in a dedicated WebContents.
       if(!managed&&d.url.startsWith('devtools://devtools/')&&!this.tabs.some(tab=>tab.view?.webContents.id===d.webContentsId))return cb({});
       if(main&&d.url!=='about:blank'&&!(managed?agentURL(d.url):url(d.url)))return cb({cancel:true});

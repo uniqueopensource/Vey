@@ -13,7 +13,8 @@ module.exports=async function tools(b,ok){
   const opened=t.view.webContents.isDevToolsOpened();
   t.view.webContents.closeDevTools();
   b.window.webContents.openDevTools({mode:'right'});await new Promise(r=>setTimeout(r,180));
-  global.log("DEV",opened,b.window.webContents.isDevToolsOpened());b.window.webContents.closeDevTools();
+  const shell=b.window.webContents.isDevToolsOpened();b.window.webContents.closeDevTools();
+  ok(opened&&!shell,'only personal web content opens Chrome developer tools');
   for(const source of [true,false]){
     await b.command('reading',{source});
     const tab=b.current;
