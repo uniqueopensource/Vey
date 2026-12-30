@@ -52,6 +52,21 @@ scoop install uniqueoss-browser/u-browser
 
 Open a new tab and use the address bar or pick one of 16 Google shortcuts. Choose Google, Bing, or DuckDuckGo in Settings. You can set a theme, change the new-tab wallpaper, add shortcuts, bookmark pages, find text, control downloads, zoom, print, or restore up to 12 personal tabs.
 
+## New in 0.3.0
+
+These features are in the source on `main` and ship with the 0.3.0 Windows release. The 0.2.0 downloads above do not include them.
+
+- **Local browser check.** Press **Ctrl+I**, type `test browser` and press Enter. It lists tabs, reads a heading, fills a field and clicks a button on a temporary page without contacting a model provider.
+- **Offline models.** Open **Assistant > Offline models** and download Qwen 2.5 0.5B, Qwen 2.5 1.5B or Qwen 3 4B from Hugging Face. Each file is pinned to a revision and checked against its SHA-256 digest. Downloads pause and resume. **Chat offline** keeps the conversation on this PC. **Browser tasks** lets the model use the same reviewed tab tools as the other models. The packaged llama.cpp CPU runtime runs on loopback only.
+- **Profiles and Incognito.** The profile button keeps bookmarks and website logins separate per profile. **Ctrl+Shift+N** opens an Incognito window that forgets site data when closed. AI access is off there.
+- **Tab groups and U Search.** Name, color and collapse groups of tabs. Choose the search engine beside the search field. U Search ranks local matches on your PC and sends only the submitted terms to Wikipedia for extra results.
+- **File tools.** Press **Ctrl+O** to open a PDF, DOCX, XLSX, PPTX, image or text file up to 64 MB. Type on PDF pages, add, reorder, merge, split or compress pages, read English text from images with bundled OCR, and export between formats. **Ctrl+S** saves and **Ctrl+Shift+S** saves a copy. The editor refuses to overwrite a file that changed on disk.
+- **Windows VPN and network speed.** Use an existing Windows VPN profile or add your own IKEv2 server. Windows stores the credentials and can keep the tunnel connected after U Browser exits. The network button shows download speed and offers a manual 10 MB test.
+- **Developer tools.** On a personal page, **F12** opens Inspect, **Ctrl+U** opens an HTML snapshot and **Alt+Shift+R** opens reading mode. **Developer tools > Start local testing** opens a separate test window with a private Selenium WebDriver URL limited to one origin you choose.
+- **Embedded form engine.** The in-app assistant compiles form commands with the same Rust code as `vey-mcp.exe`, built as WebAssembly, so no helper process starts for a command.
+
+The editors handle simple content. Complex layout, advanced formulas, embedded objects, macros and signatures may be lost, and compression flattens PDF pages. Keep your originals and open trusted files only.
+
 ## Choose how to work
 
 | In U Browser | How it works |
@@ -167,13 +182,20 @@ Up to eight edits with three endings (stop, press, submit) give 262,142 nonempty
 | `app/policy.cjs` | URL restrictions and batch validation. |
 | `app/bridge.cjs`, `bridge/` | Loopback transport, stdio server, MCP definitions and local client. |
 | `app/model.cjs` | Four model adapters and bounded task loop. |
+| `app/models.cjs`, `app/local.cjs`, `app/catalog.json` | Pinned offline model downloads, digest checks and the loopback llama.cpp server. |
+| `app/profiles.cjs`, `app/groups.cjs`, `app/search.cjs` | Profiles and Incognito windows, tab groups and U Search ranking. |
+| `app/editor.cjs`, `app/ui/editor.js`, `app/ui/pdf.js`, `app/ui/formats.js` | Local document, spreadsheet, image and PDF tools. |
+| `app/page-menu.cjs`, `app/webdriver.cjs` | Page context menu, Inspect, reading mode and the single-origin WebDriver test session. |
+| `app/vpn.cjs` | Windows VPN profiles through the built-in Windows client. |
+| `app/embedded.cjs`, `bridge/src/lib.rs` | The Rust command engine compiled to WebAssembly for the app. |
+| `app/check.cjs` | The local `test browser` check. |
 | `app/ui/` | Local new-tab page, themes, controls and assistant. |
 | `pack/` | Packaging, native resources, NSIS and verification. |
 | `tests/` | Automated logic and offline Electron checks. |
 
 ## Rebuild on Windows
 
-Use a clean Windows x64 development machine with Node.js 24, npm, stable Rust with Clippy and rustfmt, PowerShell 7 and NSIS 3.11 or later. Place makensis.exe on PATH or set the Makensis parameter. The included source ships without download caches. The script downloads pinned Electron 45.8.2 from GitHub, verifies SHA-256, restores locked build dependencies, runs tests, builds the helper, and produces a Windows directory and installer. It requires a new output folder.
+Use a clean Windows x64 development machine with Node.js 24, npm, stable Rust with Clippy, rustfmt and the `wasm32-unknown-unknown` target, PowerShell 7, Python 3 with `selenium` 4.31 for the optional WebDriver test, and NSIS 3.11 or later. Place makensis.exe on PATH or set the Makensis parameter. The included source ships without download caches. The script downloads pinned Electron 45.8.2 and the pinned llama.cpp CPU runtime from GitHub, verifies SHA-256, restores locked build dependencies and the local document tools, runs tests, builds the helper and its WebAssembly engine, and produces a Windows directory and installer. It requires a new output folder.
 
 ```powershell
 .\Build-Windows.ps1 -OutputFolder .\out -Makensis 'C:\Program Files (x86)\NSIS\makensis.exe'

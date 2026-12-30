@@ -206,3 +206,36 @@ test('model gets the inventory once and can request an updated list',async()=>{
   assert.equal(sent[1].tabs,undefined);
   assert.equal(sent[2].recent.at(-1).result[0].title,'Inventory 2');
 });
+
+test('VPN accepts provider hosts and keeps credentials and flags out of profile arguments',()=>{
+  const {host,profileName}=require('../app/vpn.cjs');
+  for(const h of ['vpn.example.org','2001:db8::1','192.0.2.123'])assert.equal(host(h),h);
+  for(const h of ['example.com:443','u:pass@host.net','a.b/','-bad.net','host;exit','123.999.4.5'])assert.throws(()=>host(h));
+  for(const n of ['Work','My VPN (IN)','Campus-2'])assert.equal(profileName(n),n);
+  for(const n of ['-h','*','/disconnect','..','bad\narg'])assert.throws(()=>profileName(n));
+});
+test('U Search ranks local matches without sending profile data',()=>{
+  const {rank}=require('../app/search.cjs');
+  const d={history:[{url:'https://example.org',title:'Rust manual'}],shortcuts:[],bookmarks:[{url:'https://example.org',title:'Rust guide'}]};
+  assert.equal(rank('rust',d)[0].source,'Bookmarks');
+  assert.equal(rank('rust guide',d).length,1);
+  assert.ok(rank('github',d).some(r=>r.url==='https://github.com/'));
+});
+test('Hugging Face rejects unexpected model IDs, foreign redirects and corrupt payloads',async()=>{
+  const {get,validTarget,download}=require('../app/models.cjs'),fs=require('node:fs'),path=require('node:path');
+  const home=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'U-model-'));
+  const file=path.join(home,'test.gguf'),m={...get('qwen-small'),bytes:10};
+  try{
+    assert.throws(()=>get('../payload'));assert.ok(!validTarget('https://huggingface.co.bad.net/'));
+    await assert.rejects(download(file,m,new AbortController().signal,()=>{},async()=>Response.redirect('https://bad.test/foo')),/Unexpected/);
+    await assert.rejects(download(file,m,new AbortController().signal,()=>{},async()=>new Response('GGUF000000')),/checksum/);
+    assert.equal(fs.existsSync(file)||fs.existsSync(file+'.part'),false);
+  }finally{fs.rmSync(home,{recursive:true,force:true})}
+});
+test('Offline model task uses the same reviewed tools',async()=>{
+  const model=require('../app/model.cjs');
+  let i=0;
+  const config={provider:'local',complete:async()=>++i===1?'{"tool":"tabs","args":{}}':'{"answer":"done"}'};
+  const answer=await model.run(config,'test',async n=>{assert.equal(n,'vey_tabs');return []},new AbortController().signal,()=>{});
+  assert.equal(answer,'done');assert.equal(i,2);
+});

@@ -12,10 +12,10 @@ SetCompressor /SOLID zlib
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "UniqueOSS"
-VIProductVersion "0.2.0.0"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey "ProductName" "U Browser"
 VIAddVersionKey "CompanyName" "UniqueOSS"
-VIAddVersionKey "FileVersion" "0.2.0"
+VIAddVersionKey "FileVersion" "0.3.0"
 VIAddVersionKey "FileDescription" "U Browser Setup"
 VIAddVersionKey "LegalCopyright" "Copyright 2026 UniqueOSS"
 !define MUI_ICON "Vey.ico"
@@ -60,7 +60,7 @@ Section
   CreateShortcut "$DESKTOP\U Browser.lnk" "$INSTDIR\UBrowser.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayName" "U Browser"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "Publisher" "UniqueOSS"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayVersion" "0.2.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayVersion" "0.3.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "DisplayIcon" "$INSTDIR\UBrowser.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\UniqueOSS.Vey" "NoModify" 1

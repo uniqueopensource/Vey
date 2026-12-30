@@ -9,7 +9,8 @@ import {getCurrentFuseWire} from '@electron/fuses';
 const root=path.resolve(process.argv[2]),src=fileURLToPath(new URL('../app',import.meta.url));
 const binary=path.join(root,'UBrowser.exe'),arc=path.join(root,'resources','app.asar');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-for(const file of ['UBrowser.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
+assert.ok(WebAssembly.validate(asar.extractFile(arc,'commands.wasm')));
+for(const file of ['llama/llama-server.exe','llama/llama-server-impl.dll','llama/llama-LICENSE.txt','UBrowser.exe','vey-mcp.exe','resources/app.asar','LICENSE','LICENSES.chromium.html','locales/en-US.pak','icudtl.dat','v8_context_snapshot.bin'])assert.ok(fs.existsSync(path.join(root,file)),file);
 assert.equal(fs.existsSync(path.join(root,'resources','default_app.asar')),false);
 for(const name of ['UBrowser.exe','vey-mcp.exe']){
  const b=fs.readFileSync(path.join(root,name));
@@ -26,6 +27,8 @@ const vi=pe.Resource.VersionInfo.fromEntries(meta.entries)[0];
 assert.equal(vi.getStringValues(vi.getAvailableLanguages()[0]).ProductName,'U Browser');
 const flags=await getCurrentFuseWire(binary);
 for(const [k,v] of [[0,48],[1,49],[2,48],[3,48],[4,49],[5,49],[7,48]])assert.equal(flags[k],v);
+// asar splits lookups on path.sep, so nested keys need native separators on Windows.
+for(const key of ['editor-preload.cjs','ui/editor.html','ui/vendor/pdf.mjs','ui/vendor/pdf-lib.js','ui/vendor/worker.mjs','ui/vendor/zip.js'])assert.ok(asar.extractFile(arc,key.split('/').join(path.sep)).length>120,key);
 let count=0;
 for(const item of asar.listPackage(arc)){
   const key=item.replace(/^[/\\]/,'');

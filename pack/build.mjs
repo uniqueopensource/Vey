@@ -19,6 +19,7 @@ const resources=path.join(target,'resources'),archive=path.join(resources,'app.a
 fs.rmSync(path.join(resources,'default_app.asar'),{force:true});
 await asar.createPackage(path.join(base,'app'),archive);
 fs.copyFileSync(connector,path.join(target,'vey-mcp.exe'));
+fs.cpSync(path.join(path.dirname(connector),'llama'),path.join(target,'llama'),{recursive:true});
 fs.copyFileSync(path.join(base,'LICENSE'),path.join(target,'LICENSE-U-Browser.txt'));
 fs.copyFileSync(path.join(base,'START.txt'),path.join(target,'Start here.txt'));
 fs.copyFileSync(path.join(base,'pack','Rust-LICENSES.txt'),path.join(target,'LICENSE-Rust.txt'));

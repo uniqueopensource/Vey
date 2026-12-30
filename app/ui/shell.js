@@ -15,7 +15,7 @@ const apps=[
  ['Maps','https://maps.google.com/'],['Calendar','https://calendar.google.com/'],['Docs','https://docs.google.com/'],['Sheets','https://sheets.google.com/'],['Slides','https://slides.google.com/'],['Meet','https://meet.google.com/'],['Photos','https://photos.google.com/'],['Translate','https://translate.google.com/'],['Keep','https://keep.google.com/'],['News','https://news.google.com/'],['Gemini','https://gemini.google.com/'],['Scholar','https://scholar.google.com/']
 ];
 let client='chatgpt',lastDockKey,lastModelKey,lastConnectorKey,reviewing=false;
-const titles={access:['shield-check','Tab access'],chats:['message-square-text','Chat websites'],dock:['message-square-text','Chat'],saved:['list-checks','Saved tasks'],apps:['layout-grid','Google apps'],assistant:['sparkles','Assistant'],history:['history','History'],bookmarks:['book-marked','Bookmarks'],downloads:['download','Downloads'],settings:['settings','Settings'],menu:['layout-grid','U Browser'],connect:['plug','Connect assistants'],models:['bot','Choose a model'],activity:['activity','Activity'],appearance:['palette','Appearance']};
+const titles={...views,access:['shield-check','Tab access'],chats:['message-square-text','Chat websites'],dock:['message-square-text','Chat'],saved:['list-checks','Saved tasks'],apps:['layout-grid','Google apps'],assistant:['sparkles','Assistant'],history:['history','History'],bookmarks:['book-marked','Bookmarks'],downloads:['download','Downloads'],settings:['settings','Settings'],menu:['layout-grid','U Browser'],connect:['plug','Connect assistants'],models:['bot','Choose a model'],activity:['activity','Activity'],appearance:['palette','Appearance']};
 let state,active,which=innerWidth>=1110?'assistant':'',timer,tabKey,lastArt,shortKey,waiting=false,selected,layoutKey;
 const darkMode=matchMedia('(prefers-color-scheme: dark)');
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3700)}
@@ -36,6 +36,7 @@ function size(){
   draw();
 }
 function show(p,force=false){
+  if(state.profile.private&&['access','chats','assistant','connect','offline','models','saved','dock'].includes(p))return toast('Assistant features are off in Incognito.');
   if(p==='find'){
     if(!active.url)return toast('Open a page to find text.');
     $('find').hidden=false;size();$('needle').focus();$('needle').select();return;
@@ -56,7 +57,7 @@ function show(p,force=false){
     };
     configure('aux1',which==='dock'?['square-stop','dockClose','Close chat website']:which==='assistant'?['plus','clearChat','New conversation']:null);
     configure('aux2',which==='dock'?['layout-grid','chats','Chat websites']:which==='assistant'?['settings-2','settings','Assistant settings']:['settings','connect','models','appearance','activity'].includes(which)?['arrow-left',which==='settings'?'menu':'settings','Back']:['settings','settings','Settings']);
-    renderPanel();$('panel').scrollTop=0;
+    renderPanel();$('panel').scrollTop=0;if(which==='vpn')vpnRequest('vpnProfiles');
   }
   size();
 }
@@ -70,9 +71,10 @@ function renderDock(){
 }
 function refresh(s){
   if(!s?.tabs?.length)return;
+  const driverChanged=s.testOrigin!==state?.testOrigin;
   state=s;active=state.tabs.find(t=>t.id===s.chosen)||state.tabs[0];
   const initial=selected===undefined,changed=selected!==active.id,st=s.settings;
-  selected=active.id;
+  selected=active.id;featureState(s,active,initial);
   document.documentElement.classList.toggle('dark',st.theme==='dark'||st.theme==='system'&&darkMode.matches);
   document.title=active.title+' — U Browser';
   if(!s.dock&&which==='dock')show('chats',true);
@@ -80,16 +82,16 @@ function refresh(s){
     lastDockKey=s.dock?.id;$('reviewText').value='';$('chatReply').hidden=true;$('resultText').textContent='';
   }
   renderDock();
-  const key=JSON.stringify([s.chosen,s.tabs]);
+  const key=JSON.stringify([s.chosen,s.tabs,s.groups]);
   if(key!==tabKey){
     tabKey=key;
-    $('tabs').innerHTML=s.tabs.map(t=>`<div class="tab${t.id===s.chosen?' chosen':''}${t.owner!=='personal'||t.shared?' ai':''}" data-do="select" data-id="${t.id}" role="tab" aria-selected="${t.id===s.chosen}" title="${esc(t.owner==='personal'?t.title:(t.owner==='mcp'?'MCP':'AI')+' · '+t.title)}">
+    $('tabs').innerHTML=tabStrip(s,t=>`<div class="tab${t.id===s.chosen?' chosen':''}${t.owner!=='personal'||t.shared?' ai':''}" data-do="select" data-id="${t.id}" role="tab" aria-selected="${t.id===s.chosen}" title="${esc(t.owner==='personal'?t.title:(t.owner==='mcp'?'MCP':'AI')+' · '+t.title)}">
     ${t.loading?icon('refresh-cw','spin'):t.shared?icon('eye'):t.owner!=='personal'?icon('sparkles'):t.url?logo(t.url):icon('globe')}
-    <span dir="auto">${esc(t.title)}</span>${t.audio||t.muted?btn(t.muted?'volume-x':'volume-2','mute',t.muted?'Unmute':'Mute'):''}${btn('x','close','Close tab · Ctrl+W')}</div>`).join('');
+    <span dir="auto">${esc((t.dirty?'• ':'')+t.title)}</span>${t.audio||t.muted?btn(t.muted?'volume-x':'volume-2','mute',t.muted?'Unmute':'Mute'):''}${btn('x','close','Close tab · Ctrl+W')}</div>`);
     if(changed)$('tabs').querySelector('.chosen')?.scrollIntoView({inline:'nearest'});
   }
   if(changed&&!initial)closeFind(false);
-  if(changed||document.activeElement!==$('url'))$('url').value=active.url;
+  if(changed||document.activeElement!==$('url'))$('url').value=active.editor?'U Browser / '+active.title:active.result?.q||active.url;
   $('back').disabled=!active.back;$('forward').disabled=!active.forward;
   $('reload').disabled=!active.url;$('reload').innerHTML=icon(active.loading?'x':'rotate-cw');$('reload').title=active.loading?'Stop loading':'Reload · Ctrl+R';
   $('star').disabled=!active.url;$('star').classList.toggle('saved',s.bookmarks.some(b=>b.url===active.url));
@@ -97,18 +99,18 @@ function refresh(s){
   $('origin').innerHTML=icon(active.owner!=='personal'?'sparkles':!active.url?'search':active.url.startsWith('https:')&&!active.error?'lock-keyhole':'triangle-alert');
   $('origin').title=active.owner!=='personal'?'Shared with '+(active.owner==='mcp'?'connected assistants':'the in-app model'):'Address and search';
   $('maximize').innerHTML=icon(s.maximized?'copy':'square');$('maximize').title=s.maximized?'Restore':'Maximize';
-  $('home').hidden=!!active.url;$('home').classList.toggle('plain',st.wall==='plain');
+  $('home').hidden=!!active.url||!!active.result||!!active.editor;$('home').classList.toggle('plain',st.wall==='plain');
   $('error').hidden=!active.error;$('reason').textContent=host(active.url)+' · '+String(active.error||'');
   $('ownership').hidden=active.owner==='personal';$('ownership').textContent=active.owner==='mcp'?'MCP tab':'AI tab';
-  $('shareNow').hidden=!!active.shared||active.owner!=='personal'||!active.url.startsWith('https:')||!!active.error||!!active.loading;
+  $('shareNow').hidden=s.profile.private||!!active.shared||active.owner!=='personal'||!active.url.startsWith('https:')||!!active.error||!!active.loading;
   $('stopShare').hidden=!active.shared;
   if(active.shared){$('ownership').hidden=false;$('ownership').textContent=active.shared==='mcp'?'MCP':'AI';$('origin').title='This tab is shared'}
-  $('panic').hidden=!(s.connector||s.running||s.scanning||s.tabs.some(t=>t.shared));
+  $('panic').hidden=!(s.testOrigin||s.connector||s.running||s.scanning||s.tabs.some(t=>t.shared));
   $('shareRow').hidden=!(active.url.startsWith('https:')&&active.owner==='personal'&&(s.connector||s.provider));
   $('shareMcp').hidden=!s.connector;
   $('bridgeBadge').hidden=!s.connector;$('download').classList.toggle('running',s.downloads.some(x=>['progressing','paused','starting'].includes(x.state)));
-  const engine={google:'Google',bing:'Bing',duck:'DuckDuckGo'}[st.engine];
-  $('searchSymbol').innerHTML=st.engine==='google'?google:icon('search');$('query').placeholder='Search '+engine+' or enter an address';
+  const engine=engines[st.engine];
+  $('searchSymbol').innerHTML=st.engine==='google'?google:st.engine==='u'?'<img src="assets/mark.svg" width="22" alt="U">':icon('search');$('query').placeholder='Search '+engine+' or enter an address';
   if(JSON.stringify(s.shortcuts)!==shortKey){
     shortKey=JSON.stringify(s.shortcuts);
     $('shortcuts').innerHTML=s.shortcuts.map((x,i)=>`<div class="pin"><button data-do="shortcut" data-i="${i}" title="${esc(x.url)}"><span class="tile">${logo(x.url)}</span><span class="name">${esc(x.title)}</span></button><button title="Remove ${esc(x.title)}" data-i="${i}" data-do="removePin" class="remove">${icon('x')}</button></div>`).join('')+(s.shortcuts.length<8?`<div class="pin"><button data-do="addPin" title="Add shortcut"><span class="tile add">${icon('plus')}</span><span class="name">Add</span></button></div>`:'');
@@ -116,8 +118,10 @@ function refresh(s){
   $('modelButton').innerHTML=icon(s.provider?'bot':'zap')+'<span>'+esc(s.provider?.model||'Quick tools')+'</span>'+icon('chevron-down');
   $('startAI').hidden=!!s.provider;
   $('startGPT').disabled=s.codex!=='off';
-  $('helper').textContent=s.provider?'I can read AI tabs and tabs you share. You review page changes.':'Connect an assistant or use quick commands on this device.';
-  $('privacy').textContent=s.provider?'Review actions before they run':'Quick tools run on this device';
+  const chatOnly=s.provider?.provider==='local'&&!s.provider.tools;
+  $('quick').hidden=!!chatOnly;
+  $('helper').textContent=chatOnly?'Offline chat · No internet or tab access.':s.provider?'I can read AI tabs and tabs you share. You review page changes.':'Connect an assistant or use quick commands on this device.';
+  $('privacy').textContent=chatOnly?'On this PC only':s.provider?(s.provider.provider==='local'?'On-device model · Review page changes':'Prompt and AI tab data go to '+(s.provider.provider==='codex'?'ChatGPT':s.provider.provider)+' · Review changes'):'Quick tools run on this device';
   $('prompt').placeholder=s.provider?'Describe a task…':'Enter a command…';
   $('connect').innerHTML=(s.connector?'<i class="online"></i>':icon('plug'))+(s.connector?'MCP enabled':'Connect a desktop assistant')+icon('arrow-up-right');
   $('send').innerHTML=icon(s.running?'square':'arrow-up');$('send').title=s.running?'Stop task':'Run command';
@@ -125,6 +129,7 @@ function refresh(s){
   $('quick').innerHTML=tips.map(([n,title,q])=>`<button data-do="quick" data-q="${q}">${icon(n)}${title}${icon('arrow-up-right')}</button>`).join('');
   const mk=[s.codex,s.provider?.model].join('/'),ck=[s.connector,s.mcpPath].join('/');
   if(initial)show(which,true);
+  else if(which==='testing'&&driverChanged||which==='offline'||which==='profiles'&&changed||which==='groups'&&changed)renderPanel();
   else if(which==='models'&&lastModelKey!==mk||which==='connect'&&lastConnectorKey!==ck||which==='access'||which==='chats'&&changed)renderPanel();
   else if(['activity','downloads','bookmarks','history','menu','saved'].includes(which)&&document.activeElement?.id!=='filter')renderPanel();
   lastModelKey=mk;lastConnectorKey=ck;
@@ -153,7 +158,7 @@ function renderPanel(){
   const p=$('panel');p.hidden=which==='assistant'||which==='dock';if(p.hidden)return;
   let html='';
   if(which==='menu'){
-    html=group(item('plus','New tab','new','Ctrl+T'),item('rotate-ccw','Reopen closed tab','reopen','Ctrl+Shift+T'),item('scan-text','Find on page','find','Ctrl+F'),item('printer','Print page','print','Ctrl+P'))+
+    html=group(item('globe','Profiles','profiles',esc(state.profile.name)),item('shield-check','New Incognito window','private','Ctrl+Shift+N'),item('layers','Group tabs','groups'),item('scan-text','File tools','files'),item('terminal','Developer tools','testing'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+group(item('plus','New tab','new','Ctrl+T'),item('rotate-ccw','Reopen closed tab','reopen','Ctrl+Shift+T'),item('scan-text','Find on page','find','Ctrl+F'),item('printer','Print page','print','Ctrl+P'))+
       group(`<div class="pref">Zoom<div class="row">${btn('minus','zoomOut','Zoom out')}<button class="plain" data-do="resetZoom">${active.zoom}%</button>${btn('plus','zoomIn','Zoom in')}</div></div>`)+
       group(item('history','History','history','Ctrl+H'),item('bookmark','Bookmarks','bookmarks','Ctrl+B'),item('download','Downloads','downloads','Ctrl+J'))+group(item('sparkles','Assistant','assistant','Ctrl+I'),item('message-square-text','Chat websites','chats','Ctrl+Shift+I'),item('shield-check','Tab access','access'),item('list-checks','Saved tasks','saved'),item('layout-grid','Google apps','apps'),item('activity','Activity','activity'),item('settings','Settings','settings','Ctrl+,'));
   }
@@ -167,8 +172,9 @@ function renderPanel(){
     html='<p>Open a Google service in a personal tab. Some services may require a supported browser for sign-in.</p><div class="appGrid">'+apps.map(([label,url],i)=>'<button data-do="googleApp" data-i="'+i+'">'+(i<4?logo(url):'<span class="initial">'+label[0]+'</span>')+label+'</button>').join('')+'</div>';
   }
   if(which==='settings'){
-    html='<h3>Assistant</h3>'+group(item('message-square-text','Chat websites','chats'),item('bot','Choose a model','models',state.provider?'Set up':'Quick tools'),item('plug','Connect assistants','connect',state.connector?'On':'Off'),item('activity','Activity','activity'))+
-      '<h3>Browser</h3>'+group(select('Search engine','engine',{google:'Google',bing:'Bing',duck:'DuckDuckGo'}),item('palette','Appearance','appearance'),toggle('Restore personal tabs','remember'),toggle('Save browsing history','history'))+
+    html='<h3>Workspace</h3>'+group(item('globe','Profiles','profiles'),item('layers','Tab groups','groups'),item('scan-text','Offline file tools','files'),item('terminal','Developer tools','testing'),item('shield-check','Windows VPN','vpn'),item('activity','Network speed','speed'))+
+      '<h3>Assistant</h3>'+group(item('bot','Offline models','offline'),item('terminal','Test browser controls','testBrowser'),item('message-square-text','Chat websites','chats'),item('bot','Choose a model','models',state.provider?'Set up':'Quick tools'),item('plug','Connect assistants','connect',state.connector?'On':'Off'),item('activity','Activity','activity'))+
+      '<h3>Browser</h3>'+group(select('Search engine','engine',engines),item('palette','Appearance','appearance'),toggle('Restore personal tabs','remember'),toggle('Save browsing history','history'))+
       '<p>Restore up to 12 personal tabs. AI tabs use separate, temporary profiles.</p>'+block('Clear browsing data','clearData')+
       '<h3>About</h3><p>U Browser '+esc(state.version)+' · UniqueOSS<br>Windows x64 · Chromium via Electron</p>';
   }
@@ -214,7 +220,7 @@ function renderPanel(){
     invoke('clientSetup',{client}).then(text=>{if($('clientCode')&&client===key)$('clientCode').textContent=text}).catch(e=>toast(e.message));
   }
   if(which==='models'){
-    html='<h2>Direct browser control</h2><p>Ask in plain language. The assistant can open and read AI tabs, use tabs you share, and request changes.</p>'+
+    html=group(item('download','Offline models','offline'),item('terminal','Test browser controls','testBrowser'))+'<h2>Direct browser control</h2><p>Ask in plain language. The assistant can open and read AI tabs, use tabs you share, and request changes.</p>'+
     (state.codex==='ready'?'<p class="ready">ChatGPT connected through Codex</p>'+block('Sign out of ChatGPT','codexLogout'):
       state.codex==='off'?block('Sign in with ChatGPT','codexConnect','primary')+'<p>Uses the official Codex app server. Account limits apply. Sign-in opens in your default browser. Tasks run here.</p>':
       '<p class="hint">'+(state.codex==='login'?'Finish signing in with OpenAI.':'Preparing the Codex component…')+'</p>'+block('Cancel connection','codexCancel'))+
@@ -229,7 +235,9 @@ function renderPanel(){
     const q=$('filter')?.value||'';
     html='<input type="search" aria-label="Filter" placeholder="Filter '+which+'" id="filter" value="'+esc(q)+'"><div id="records"></div>'+(which==='history'&&state.history.length?block('Clear history','clearHistory'):which==='downloads'&&state.downloads.length?block('Clear finished downloads','clearDownloads'):'');
   }
+  if(views[which])html=extraPanel(which);
   p.innerHTML=html;
+  if(which==='vpn')paintVPN();
   if($('records'))records();
 }
 
@@ -259,6 +267,30 @@ async function command(b){
   const d=b.dataset,act=d.do,i=Number(d.i),id=b.closest('[data-id]')?.dataset.id;
   if(titles[act])return show(act);
   switch(act){
+    case 'inspect':show('');return send('inspect');
+    case 'source':case 'reader':show('');return send('reading',{source:act==='source'});
+    case 'testStop':await invoke('testStop');return show('testing',true);
+    case 'testURL':await invoke('testURL');return toast('Private Selenium URL copied. Paste it in your local test runner.');
+    case 'profileOpen':case 'normalWindow':return send('profile',{op:'switch',id:id||'default'});
+    case 'private':show('');return send('profile',{op:'private'});
+    case 'googleLogin':show('');return send('visit',{text:'https://accounts.google.com/',fresh:true});
+    case 'vpnRefresh':return vpnRequest('vpnProfiles');
+    case 'vpnSettings':return send('vpnSettings');
+    case 'vpnDial':return vpnRequest('vpnDial',{name:vpnRows[i].name,connect:vpnRows[i].status!=='Connected'});
+    case 'measure':
+      checkingSpeed=true;renderPanel();
+      try{measured={...await invoke('speed'),at:Date.now()};rate()}finally{checkingSpeed=false;if(which==='speed')renderPanel()}return;
+    case 'result':return send('visit',{text:active.result.rows[i].url,fresh:true});
+    case 'webResult':return send('visit',{text:active.result.q,query:true,engine:d.engine,fresh:true});
+    case 'fold':return send('group',{op:'collapse',id});
+    case 'addGroup':case 'detach':case 'dissolve':case 'renameGroup':
+      await invoke('group',{id,op:({addGroup:'add',renameGroup:'rename'})[act]||act,name:$('groupName').value,color:$('groupColor').value,tabs:new FormData($('groupTabs')).getAll('tabs')});
+      return show('groups',true);
+    case 'offlineDownload':case 'offlinePause':case 'offlineRemove':return send(act,{id});
+    case 'offlineUse':case 'offlineTasks':await invoke('offlineUse',{id,tools:act==='offlineTasks'});show('assistant',true);return focus('prompt');
+    case 'modelInfo':return send('visit',{fresh:true,text:'https://huggingface.co/'+state.library.rows.find(x=>x.id===id).repo});
+    case 'testBrowser':show('assistant',true);return task('/test');
+    case 'newDoc':case 'newSheet':case 'newPDF':case 'openEditor':return send('editor',{kind:act});
     case 'grantAssistant':case 'grantMcp':await invoke('grant',{owner:act==='grantMcp'?'mcp':'assistant'});return show(act==='grantMcp'?'activity':'assistant',true);
     case 'revoke':await send('revoke');return show('assistant',true);
     case 'codexConnect':
@@ -289,7 +321,7 @@ async function command(b){
     }
     case 'bundle':return send('visit',{text:'https://github.com/uniqueopensource/Vey/releases/download/v'+state.version+'/U-Browser.mcpb',fresh:true});
     case 'hide':return show('');
-    case 'halt':return state.connector?send('prefs',{connector:false}):send('stop');
+    case 'halt':if(state.testOrigin)await send('testStop');return state.connector?send('prefs',{connector:false}):send('stop');
     case 'share':case 'shareMcp':return send('share',{mcp:act==='shareMcp'});
     case 'close':case 'select':case 'mute':return send(act,{id});
     case 'back':case 'forward':case 'reload':return send('nav',{dir:act==='reload'&&active.loading?'stop':act});
@@ -315,7 +347,7 @@ async function command(b){
     case 'showFile':case 'cancelFile':case 'pause':case 'resume':return send('downloads',{action:act.replace('File',''),id:state.downloads[i].id});
     case 'clearDownloads':return send('downloads',{action:'clear'});
     case 'disconnect':await send('model',{disconnect:true});show('assistant',true);return;
-    case 'clearChat':if(!waiting){$('messages').innerHTML='';$('intro').hidden=false;$('prompt').value=''}return;
+    case 'clearChat':if(!waiting){send('newChat');$('messages').innerHTML='';$('intro').hidden=false;$('prompt').value=''}return;
     case 'copyMessage':
       await send('copy',{text:b.closest('.reply').lastElementChild.textContent});return toast('Copied');
     case 'quick':
@@ -323,6 +355,10 @@ async function command(b){
       return task(d.q);
   }
 }
+$('tabs').addEventListener('contextmenu',async e=>{
+  const tab=e.target.closest('.tab');if(!tab)return;
+  e.preventDefault();await send('select',{id:tab.dataset.id});show('groups',true);
+});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)command(b).catch(err=>toast(err.message))});
 document.addEventListener('input',e=>{if(e.target.id==='filter')records();if(e.target.id==='needle')find(false)});
 document.addEventListener('change',async e=>{
@@ -342,6 +378,11 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   try{
     switch(e.target.id){
+      case 'startTesting':await invoke('testStart',{origin:$('testOrigin').value});show('testing',true);break;
+      case 'newProfile':await invoke('profile',{op:e.submitter?.value||'create',name:$('profileName').value});show('profiles',true);break;
+      case 'newVPN':await vpnRequest('vpnAdd',{name:$('vpnName').value.trim(),server:$('vpnHost').value.trim()});break;
+      case 'refine':await invoke('visit',{engine:'u',query:true,text:$('refineText').value});break;
+      case 'groupTabs':await invoke('group',{op:'create',name:$('groupName').value,color:$('groupColor').value,tabs:new FormData(e.target).getAll('tabs')});show('groups',true);break;
       case 'location':case 'search':{
         const el=e.target.id==='search'?$('query'):$('url');
         const text=el.value;el.blur();await invoke('visit',{text});$('query').value='';break;
@@ -373,7 +414,7 @@ $('tabs').onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX))$('tabs').scrollL
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('dialog').open){
     if(!$('find').hidden)closeFind();
-    else if(document.activeElement===$('url')){$('url').value=active.url;$('url').blur()}
+    else if(document.activeElement===$('url')){$('url').value=active.editor?'U Browser / '+active.title:active.result?.q||active.url;$('url').blur()}
     else if(which)show('');
   }
 });
@@ -384,6 +425,12 @@ for(const el of document.querySelectorAll('[data-icon]')){el.innerHTML=icon(el.d
 window.vey.listen(({type,value})=>{
   if(type==='state')refresh(value);
   if(type==='resetChat'){$('messages').innerHTML='';$('intro').hidden=false;$('prompt').value=''}
+  if(type==='draft'){
+    if(value.kind==='chatgpt'&&state.provider?.provider!=='codex')show('models',true);else show('assistant',true);
+    $('prompt').value=(value.kind==='write'?'Help me write '+(value.text?'a revised version of this text. ':''):'')+value.text;
+    $('prompt').focus();
+    if(value.kind==='chatgpt'&&state.provider?.provider!=='codex')toast('Choose ChatGPT before sending your draft.');
+  }
   if(type==='clearDock'){$('reviewText').value='';$('resultText').textContent='';$('chatReply').hidden=true;if(which==='dock')show('chats',true)}
   if(type==='selectedCommand'){show('dock',true);$('reviewText').value=value;focus('reviewText')}
   if(type==='toast')toast(value);

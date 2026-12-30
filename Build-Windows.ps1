@@ -10,6 +10,7 @@ $null = New-Item -Type Directory -Path $work
 $oldReport = $env:VEY_UI_REPORT
 $oldSites = $env:VEY_SITES
 $oldBench = $env:VEY_BENCH
+$oldCodex = $env:VEY_CODEX
 $oldMcp = $env:VEY_MCP
 function Assert-VeyExit([string]$Action) {
   if ($LASTEXITCODE -ne 0) { throw "$Action failed with exit $LASTEXITCODE." }
@@ -26,6 +27,8 @@ try {
   Expand-Archive -Path $archive -DestinationPath $runtime
   npm.cmd ci --prefix pack --ignore-scripts --no-audit --no-fund
   Assert-VeyExit "Package restore"
+  node pack/editors.cjs
+  Assert-VeyExit 'Prepare local document tools'
   node --test tests/logic.test.cjs
   Assert-VeyExit "Logic tests"
   Push-Location bridge
@@ -38,8 +41,19 @@ try {
     Assert-VeyExit "Rust command and protocol tests"
     cargo build --release --locked
     Assert-VeyExit "Rust build"
+    rustup target add wasm32-unknown-unknown
+    Assert-VeyExit "Rust WebAssembly target"
+    cargo build --lib --target wasm32-unknown-unknown --release --locked
+    Assert-VeyExit "Embedded Rust command engine"
+    Copy-Item 'target\wasm32-unknown-unknown\release\vey_mcp.wasm' '..\app\commands.wasm' -Force
     Copy-Item -LiteralPath 'target\release\vey-mcp.exe' -Destination $bridge
   } finally { Pop-Location }
+  $env:VEY_CODEX=$null
+  if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+    $env:VEY_CODEX=node -e "require('./app/codex.cjs').install(process.argv[1],new AbortController().signal).then(console.log)" $work
+    Assert-VeyExit 'Codex integration test runtime'
+    if (!(Test-Path -LiteralPath $env:VEY_CODEX)) { throw 'Missing Codex' }
+  }
   $env:VEY_MCP=$bridge
   $env:VEY_UI_REPORT=Join-Path $work 'ui.json'
   $env:VEY_BENCH=Join-Path $OutputFolder 'benchmark.json'
@@ -56,6 +70,7 @@ try {
   if (!$ui.complete -or $ui.passed -lt 95 -or $data.rows.Count -ne 9) { throw 'Incomplete test report.' }
   $data | Add-Member -NotePropertyName form -NotePropertyValue $ui.timings
   $data | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $env:VEY_BENCH
+  .\pack\runtime.ps1 -Target $work
   node pack/build.mjs $runtime $target $bridge
   Assert-VeyExit "App build"
   node pack/verify.mjs $target
@@ -80,6 +95,7 @@ try {
   $env:VEY_UI_REPORT=$oldReport
   $env:VEY_SITES=$oldSites
   $env:VEY_BENCH=$oldBench
+  $env:VEY_CODEX=$oldCodex
   $env:VEY_MCP=$oldMcp
   Pop-Location
 }

@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Install the isolated Selenium test client
+        run: python -m pip install --disable-pip-version-check --quiet selenium==4.31.0
       - name: Compile, run tests and verify Windows package
         shell: pwsh
         run: |
@@ -29,6 +31,11 @@ jobs:
           New-Item -ItemType Directory -Path $env:VEY_SHOTS
           .\Build-Windows.ps1 -Makensis $nsis
           if (Test-Path .\tests\installed.ps1) { .\tests\installed.ps1 }
+      - name: Verify Windows VPN profile and packaged inference
+        run: |
+          node tests/vpn.cjs
+          if ($LASTEXITCODE) { throw 'Windows VPN profile failed' }
+          node tests/offline.cjs
       - name: Verify optional ChatGPT component without signing in
         run: node tests/component.cjs
       - uses: actions/upload-artifact@v4

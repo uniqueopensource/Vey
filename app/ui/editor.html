@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data: blob:; img-src data: blob: 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>File tools</title>
+<link rel="stylesheet" href="editor.css">
+<script defer src="vendor/ocr.js"></script><script defer src="vendor/zip.js"></script><script defer src="vendor/pdf-lib.js"></script>
+<script defer src="formats.js"></script><script defer src="pdf.js"></script><script defer src="editor.js"></script></head>
+<body><header id="top"><img src="assets/mark.svg" alt="U" width="24" height="24"><b id="name">Opening…</b><span id="status" role="status">On this PC</span><div class="grow"></div>
+<button data-action="save" class="dark" title="Ctrl+S">Save</button><button data-action="saveAs" title="Ctrl+Shift+S">Save as</button>
+<select id="format" aria-label="Conversion format"></select><button data-action="export">Export</button></header>
+<nav id="tools"></nav><main id="stage"></main><footer id="info"></footer>
+<dialog id="modal"><form method="dialog"><h3 id="choiceTitle"></h3><div id="choiceBody"></div><div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button class="dark" value="ok">Apply</button></div></form></dialog>
+</body></html>

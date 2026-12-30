@@ -3,23 +3,32 @@ const {BrowserWindow,WebContentsView,Menu,session,dialog,clipboard,shell,app}=re
 const path=require('node:path'),fs=require('node:fs');
 const {protocol}=require('electron');
 // Only the trusted UI session serves the bundled, immutable application assets.
-protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'vey',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 const {cut,url,siteName,id,brief,address,search,agentURL,validateOps}=require('./policy.cjs');
 const model=require('./model.cjs'),page=require('./page.cjs'),makeBridge=require('./bridge.cjs');
 const parallel=require('./parallel.cjs');
-const Compiler=require('./compiler.cjs');
-const {Codex}=require('./codex.cjs');
+const Compiler=require('./embedded.cjs');
+const {Codex,release}=require('./codex.cjs');
+const {Library}=require('./models.cjs'),{LocalEngine}=require('./local.cjs');
+const vpn=require('./vpn.cjs');
+const pageMenu=require('./page-menu.cjs');
+const {primary}=require('./profiles.cjs');
+const {groupTabs,groupsFor,validGroup}=require('./groups.cjs');
 const chats=require('./portals.cjs'),Dock=require('./dock.cjs');
 const UI='vey://shell/index.html';
 const assets=new Map(Object.entries({
+  '/editor.html':'text/html; charset=utf-8','/editor.css':'text/css','/editor.js':'text/javascript','/formats.js':'text/javascript','/pdf.js':'text/javascript',
   '/index.html':'text/html; charset=utf-8','/shell.js':'text/javascript; charset=utf-8',
-  '/art.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8',
+  '/panels.js':'text/javascript; charset=utf-8','/art.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8',
   '/assets/icons.js':'text/javascript; charset=utf-8','/assets/inter.woff2':'font/woff2','/assets/mark.svg':'image/svg+xml'
 }));
 async function serveUI(request){
-  const u=new URL(request.url),type=assets.get(u.pathname);
+  const u=new URL(request.url);
+  const vendor=/^\/vendor\/(?:ocr(?:-core|-worker)?\.js|eng\.traineddata\.gz|pdf\.mjs|worker\.mjs|zip\.js|pdf-lib\.js|(?:standard_fonts|cmaps|wasm)\/[a-z0-9_-]+\.[a-z0-9]+)$/i.test(u.pathname);
+  const type=vendor?(/\.m?js$/.test(u.pathname)?'text/javascript':u.pathname.endsWith('.wasm')?'application/wasm':'application/octet-stream'):assets.get(u.pathname);
   if(request.method!=='GET'||u.protocol!=='vey:'||u.host!=='shell'||u.username||u.password||u.search||!type)return new Response(null,{status:404});
-  const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1)));
+  const bytes=await fs.promises.readFile(path.join(__dirname,'ui',u.pathname.slice(1))).catch(()=>null);
+  if(!bytes)return new Response(null,{status:404});
   return new Response(bytes,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
 }
 const prefs=Object.freeze({sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:false,webviewTag:false,webSecurity:true,allowRunningInsecureContent:false,navigateOnDragDrop:false,spellcheck:true,devTools:false});
@@ -41,15 +50,23 @@ function plainURL(s){const u=url(s);if(!u)return '';u.hash='';return u.href}
 function downloadUrl(s){return brief(s)||'https://download.invalid/'}
 const methods=['vey_write_many','vey_scan','vey_tabs','vey_steps','vey_run','vey_read_many','vey_open','vey_search','vey_read','vey_act','vey_verify','vey_history','vey_close'];
 class Vey{
-  constructor(dir){
-    this.dir=dir;this.store=path.join(dir,'state.json');this.data=readStore(this.store);
+  constructor(dir,{profile=primary,manager,engine}={}){
+    this.driver=new (require('./webdriver.cjs').Driver)(this,prefs);
+    this.profile=profile;this.manager=manager;this.private=!!profile.private;
+    this.canConnect=profile.id==='default';this.hooks=[];
+    this.partition=name=>this.private?profile.id+'-'+name.replace('persist:',''):this.canConnect?name:name+'-'+profile.id;
+    this.library=this.private?null:new Library(path.join(dir,'models'),()=>this.throttle());
+    this.local=new LocalEngine(path.join(path.dirname(process.execPath),'llama','llama-server.exe'),this.library);
+    this.dir=dir;this.store=path.join(dir,'state.json');this.data=this.private?defaults():readStore(this.store);
+    if(this.private)Object.assign(this.data.settings,{engine:engine||'google',theme:'dark',history:false,wall:'ink'});
+    if(!this.canConnect)this.data.settings.connector=false;
     this.tabs=[];this.closed=[];this.chosen='';this.top=88;this.side=0;this.modal=false;this.exiting=false;
     this.files=new Map();this.activity=[];this.provider=null;this.runController=null;this.epoch=0;this.busy=new Set();this.notices=[];
     this.codex=new Codex(path.join(dir,'u-codex'),state=>{
       if(state==='off'&&this.provider?.provider==='codex'){this.provider=null;this.stop()}
       this.broadcast();
     });
-    this.conn=makeBridge(dir,(n,a)=>this.tool(n,a,'mcp'));
+    this.conn=this.canConnect?makeBridge(dir,(n,a)=>this.tool(n,a,'mcp')):{active:false,stop(){},start(){throw Error('Use the Personal window for desktop connections.')}};
     this.mcpPath=(!app.isPackaged&&process.env.VEY_MCP)||path.join(app.isPackaged?path.dirname(process.execPath):path.resolve(__dirname,'../../build'),process.platform==='win32'?'vey-mcp.exe':'vey-mcp');
     this.conn.stop();
     for(const item of this.data.downloads)if(['starting','progressing','paused'].includes(item.state))item.state='interrupted';
@@ -58,13 +75,14 @@ class Vey{
   get live(){return this.window&&!this.window.isDestroyed()&&!this.window.webContents.isDestroyed()}
   async start(){
     if(!session.defaultSession.protocol.isProtocolHandled('vey'))session.defaultSession.protocol.handle('vey',serveUI);
-    this.partitions={personal:session.fromPartition('persist:vey-web'),mcp:session.fromPartition('vey-connected'),assistant:session.fromPartition('vey-assistant')};
+    this.partitions={personal:session.fromPartition(this.partition('persist:vey-web')),mcp:session.fromPartition(this.partition('vey-connected')),assistant:session.fromPartition(this.partition('vey-assistant'))};
     for(const [type,ses] of Object.entries(this.partitions))this.configure(ses,type);
     this.window=new BrowserWindow({show:false,title:'U Browser',width:1430,height:924,minWidth:850,minHeight:590,frame:false,backgroundColor:'#f4f5f8',autoHideMenuBar:true,
       webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs')}});
     this.dock=new Dock(this,prefs);
     const win=this.window,wc=win.webContents;
     wc.setWindowOpenHandler(()=>({action:'deny'}));
+    wc.on('context-menu',(_,p)=>{if(p.isEditable||p.selectionText)pageMenu.show(this,null,p,prefs)});
     wc.on('will-navigate',e=>e.preventDefault());
     wc.on('will-attach-webview',e=>e.preventDefault());
     wc.on('before-input-event',(e,key)=>this.keyboard(e,key));
@@ -74,11 +92,16 @@ class Vey{
     for(const evt of ['maximize','unmaximize','enter-full-screen','leave-full-screen'])win.on(evt,()=>{this.layout();this.broadcast()});
     win.on('close',e=>{
       if(this.exiting)return;
+      if(this.tabs.some(t=>t.dirty)&&!this.discard()) {e.preventDefault();return}
       if(this.files.size&&dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep downloading','Exit U Browser'],cancelId:0,defaultId:0,message:'Close U Browser and cancel downloads?'})===0){e.preventDefault();return}
       this.shutdown();
     });
     const prev=this.data.settings.remember?this.data.session.slice(0,12):[];
-    if(prev.length)prev.forEach((x,i)=>this.add(x.url,'personal',i===0));
+    const groups=new Map();
+    if(prev.length)prev.forEach((x,i)=>{
+      const t=this.add(x.url,'personal',i===0),g=validGroup(x.group);
+      if(g){if(!groups.has(g.id))groups.set(g.id,g);t.group=groups.get(g.id)}
+    });
     else this.add();
     if(this.data.settings.connector)try{await this.conn.start()}catch{this.data.settings.connector=false;this.notices.push('Could not start the local connector.')}
     await win.loadURL(UI);win.show();this.layout();
@@ -86,21 +109,27 @@ class Vey{
   }
   isShell(e){return this.live&&e.sender===this.window.webContents&&e.senderFrame===this.window.webContents.mainFrame&&e.senderFrame.url===UI}
   save(){
-    if(this.exiting)return;
+    if(this.exiting||this.private)return;
     clearTimeout(this.timer);this.timer=setTimeout(()=>this.persist(),220);
   }
   persist(){
-    this.data.session=this.data.settings.remember?this.tabs.filter(t=>t.owner==='personal'&&url(t.url)).map(t=>({url:t.url})).slice(0,12):[];
+    if(this.private)return;
+    this.data.session=this.data.settings.remember?this.tabs.filter(t=>t.owner==='personal'&&url(t.url)).map(t=>({url:t.url,group:t.group})).slice(0,12):[];
     try{
       fs.writeFileSync(this.store+'.tmp',JSON.stringify(this.data),{mode:0o600});
       fs.renameSync(this.store+'.tmp',this.store);
     }catch{this.event('toast','Could not save changes. Check available disk space.')}
   }
   shutdown(){
-    this.exiting=true;this.compiler?.close();this.dock?.close();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
+    this.exiting=true;this.driver.stop();this.compiler?.close();this.dock?.dispose();this.library?.pause();this.local.reset();this.codex.close();this.epoch++;this.runController?.abort();this.conn.stop();
     clearTimeout(this.timer);this.persist();
     for(const t of this.tabs)this.release(t);
     for(const item of this.files.values())try{item.cancel()}catch{}
+    for(const [ses,fn] of this.hooks)ses.removeListener('will-download',fn);
+    for(const ses of Object.values(this.partitions||{})){
+      if(!ses.isPersistent()){ses.closeAllConnections().catch(()=>{});ses.clearData().catch(()=>{})}
+      ses.setPermissionRequestHandler(null);ses.setPermissionCheckHandler(null);ses.setDevicePermissionHandler(null);ses.webRequest.onBeforeRequest(null);
+    }
   }
   configure(ses,type){
     const managed=type!=='personal';
@@ -115,7 +144,7 @@ class Vey{
       cb(ok&&!wc.isDestroyed()&&url(wc.getURL())?.origin===origin);
     });
     ses.setDevicePermissionHandler(()=>false);
-    ses.on('will-download',(e,item,wc)=>{
+    const onDownload=(e,item,wc)=>{
       const tab=this.tabs.find(t=>t.view?.webContents===wc);
       if(!tab||!this.live){e.preventDefault();return}
       const filename=cut(path.basename(item.getFilename()),200);
@@ -125,9 +154,12 @@ class Vey{
       this.files.set(d.id,item);this.broadcast();
       item.on('updated',(_,state)=>{d.state=item.isPaused()?'paused':state;d.received=item.getReceivedBytes();d.total=item.getTotalBytes();this.throttle()});
       item.once('done',(_,state)=>{d.state=state;d.path=item.getSavePath();this.files.delete(d.id);this.event('toast',state==='completed'?'Downloaded '+filename:'Download '+state);this.broadcast();this.save()});
-    });
+    };
+    ses.on('will-download',onDownload);this.hooks.push([ses,onDownload]);
     ses.webRequest.onBeforeRequest((d,cb)=>{
       const main=d.resourceType==='mainFrame';
+      // Chromium serves the inspector in a dedicated WebContents.
+      if(!managed&&d.url.startsWith('devtools://devtools/')&&!this.tabs.some(tab=>tab.view?.webContents.id===d.webContentsId))return cb({});
       if(main&&d.url!=='about:blank'&&!(managed?agentURL(d.url):url(d.url)))return cb({cancel:true});
       if(managed&&/^https?:/i.test(d.url)&&!agentURL(d.url))return cb({cancel:true});
       cb({});
@@ -159,10 +191,10 @@ class Vey{
     t.grant={owner,origin};
     this.log('Shared '+siteName(target)+' with '+(owner==='mcp'?'MCP':'Assistant'));
   }
-  publicTab(t){return {id:t.id,owner:t.owner,shared:t.grant?.owner,title:t.title,url:t.url,loading:t.loading,error:t.error,audio:t.audio,muted:t.muted,zoom:t.zoom,back:t.back,forward:t.forward}}
+  publicTab(t){return {id:t.id,editor:!!t.editor,dirty:!!t.dirty,group:t.group?.id,result:t.result,owner:t.owner,shared:t.grant?.owner,title:t.title,url:t.url,loading:t.loading,error:t.error,audio:t.audio,muted:t.muted,zoom:t.zoom,back:t.back,forward:t.forward}}
   state(){
-    return {...this.data,session:undefined,history:this.data.history.slice(0,200),tabs:this.tabs.map(t=>this.publicTab(t)),chosen:this.chosen,activity:this.activity,connector:this.conn.active,
-      dock:this.dock?.info(),chats:chats.sites,codex:this.codex.state,mcpPath:this.mcpPath,provider:this.provider?{provider:this.provider.provider,model:this.provider.model}:null,
+    return {...this.data,testOrigin:this.driver.origin,profile:this.profile,profiles:this.private?[]:this.manager?.rows||[this.profile],canConnect:this.canConnect,library:this.library?.info(),groups:groupsFor(this.tabs),session:undefined,history:this.data.history.slice(0,200),tabs:this.tabs.map(t=>this.publicTab(t)),chosen:this.chosen,activity:this.activity,connector:this.conn.active,
+      dock:this.dock?.info(),chats:chats.sites,codex:this.codex.state,mcpPath:this.mcpPath,provider:this.provider?{provider:this.provider.provider,model:this.provider.model,id:this.provider.id,tools:this.provider.tools}:null,
       scanning:!!this.scanning,running:!!this.runController,maximized:this.live&&this.window.isMaximized(),version:require('./package.json').version};
   }
   broadcast(){if(this.live&&!this.exiting)this.event('state',this.state())}
@@ -191,17 +223,23 @@ class Vey{
   }
   select(tab){
     if(!tab)return;
+    if(tab.group)tab.group.collapsed=false;
     this.chosen=tab.id;this.layout();this.broadcast();
     if(tab.view&&tab.visible)tab.view.webContents.focus();else this.event('focusHome');
   }
   release(t){
+    t.lookup?.abort();
     if(!t.view)return;
     const v=t.view;t.view=null;t.visible=false;
     if(this.live)this.window.contentView.removeChildView(v);
     if(!v.webContents.isDestroyed())v.webContents.close({waitForBeforeUnload:false});
   }
+  discard(){
+    return dialog.showMessageBoxSync(this.window,{type:'warning',message:'Discard unsaved file changes?',buttons:['Keep editing','Discard'],defaultId:0,cancelId:0})===1;
+  }
   close(t){
     if(!t||!this.tabs.includes(t))return;
+    if(t.dirty&&!this.discard())return;
     this.revoke(t);
     if(t.owner==='personal'&&url(t.url)){this.closed.unshift(t.url);this.closed.splice(15)}
     const index=this.tabs.indexOf(t);this.tabs.splice(index,1);this.release(t);
@@ -211,7 +249,7 @@ class Vey{
   }
   wire(t){
     const managed=t.owner!=='personal';
-    const view=new WebContentsView({webPreferences:{...prefs,session:this.partitions[t.owner],backgroundThrottling:!managed}});
+    const view=new WebContentsView({webPreferences:{...prefs,devTools:!managed,session:this.partitions[t.owner],backgroundThrottling:!managed}});
     view.setBackgroundColor('#ffffff');view.setVisible(false);this.window.contentView.addChildView(view);
     t.view=view;t.visible=false;
     const w=view.webContents,alive=()=>t.view===view&&!w.isDestroyed()&&!this.exiting;
@@ -265,18 +303,11 @@ class Vey{
     w.on('before-input-event',(e,k)=>this.keyboard(e,k));
     w.on('found-in-page',(_e,result)=>{if(t===this.current)this.event('found',{count:result.matches,index:result.activeMatchOrdinal})});
     w.on('context-menu',(_e,p)=>{
-      if(!alive()||t!==this.current)return;
-      const entries=[];
-      if(url(p.linkURL)){
-        entries.push({label:'Open link in new tab',click:()=>{if(this.tabs.length<120)this.add(p.linkURL,'personal',false)}},{label:'Copy link address',click:()=>clipboard.writeText(p.linkURL)},{type:'separator'});
-      }
-      if(p.isEditable)entries.push(...['undo','redo','cut','copy','paste','selectAll'].map(role=>({role})));
-      else if(p.selectionText)entries.push({role:'copy'},{label:'Search selection',click:()=>{if(this.tabs.length<120)this.add(search(p.selectionText,this.data.settings.engine))}});
-      else entries.push({label:'Back',enabled:!!t.back,click:()=>this.nav(t,'back')},{label:'Forward',enabled:!!t.forward,click:()=>this.nav(t,'forward')},{label:'Reload',click:()=>this.nav(t,'reload')});
-      Menu.buildFromTemplate(entries).popup({window:this.window});
+      if(alive()&&t===this.current)pageMenu.show(this,t,p,prefs);
     });
   }
   go(t,s){
+    if(t.result){t.lookup?.abort();delete t.result;delete t.lookup}
     if(!(t.owner==='personal'?url(s):agentURL(s)))throw Error('Enter a supported web address. Assistant tabs require a public HTTPS address.');
     if(t.grant&&url(s)?.origin!==t.grant.origin)this.revoke(t);
     if(!t.view)this.wire(t);
@@ -304,6 +335,8 @@ class Vey{
     const ctrl=k.control||k.meta,key=k.key.toLowerCase(),t=this.current;
     let action;
     if(ctrl){
+      if(key==='o')action=()=>this.command('editor',{kind:'openEditor'}).catch(err=>this.event('toast',err.message));
+      if(key==='n'&&k.shift)action=()=>this.command('profile',{op:'private'}).catch(e=>this.event('toast',e.message));
       if(key==='t')action=()=>k.shift?this.restore():this.add();
       if(key==='w')action=()=>this.close(t);
       if(key==='l'||key==='k')action=()=>{this.window.webContents.focus();this.event('focusAddress')};
@@ -320,6 +353,10 @@ class Vey{
     else if(key==='f5')action=()=>this.nav(t,'reload');
     else if(key==='f11')action=()=>this.window.setFullScreen(!this.window.isFullScreen());
     else if(key==='escape'&&this.window.isFullScreen())action=()=>this.window.setFullScreen(false);
+    if(t?.owner==='personal'&&t.view&&!t.editor){
+      if(key==='f12'||ctrl&&k.shift&&key==='i')action=()=>pageMenu.inspect(this,t);
+      if(ctrl&&key==='u'||k.alt&&k.shift&&key==='r')action=()=>pageMenu.readView(this,t,key==='u',prefs).catch(e=>this.event('toast',e.message));
+    }
     if(action){e.preventDefault();try{action()}catch(err){this.event('toast',err.message)}}
   }
   restore(){if(this.closed.length)this.add(this.closed.shift());else this.event('toast','No recently closed tabs.')}
@@ -336,7 +373,7 @@ class Vey{
   }
 
   stop(){
-    this.compiler?.close();this.epoch++;this.runController?.abort();
+    this.driver.stop();this.compiler?.close();this.epoch++;this.runController?.abort();
     for(const t of this.tabs){if(t.owner!=='personal'&&t.loading)this.nav(t,'stop');t.grant=null}
     this.log('Active tasks stopped');
   }
@@ -364,7 +401,7 @@ class Vey{
     }
   }
   async inspect(t,request){
-    if(!t.view||t.error||!url(t.view.webContents.getURL()))throw Error('No loaded page available.');
+    if(t.editor||!t.view||t.error||!url(t.view.webContents.getURL()))throw Error('No loaded page available.');
     if(t.owner!=='personal'&&!agentURL(t.view.webContents.getURL()))throw Error('Unsupported site.');
     const code='('+page.toString()+')('+JSON.stringify(request)+')';
     let timer;
@@ -377,7 +414,7 @@ class Vey{
   }
   compile(input){
     if(this.exiting)throw Error('U Browser is closing.');
-    this.compiler??=new Compiler(this.mcpPath);
+    this.compiler??=Compiler.create(this.mcpPath,app.isPackaged);
     return this.compiler.run(input);
   }
   async tool(name,a,owner){
@@ -486,6 +523,13 @@ class Vey{
   }
   async localTask(text){
     const q=cut(text,3500);if(!q)throw Error('Enter a task.');
+    if(/^\/?(?:test|(?:test|check)(?: the)? (?:u )?browser(?: (?:automation|control|controls))?)[.!]?$/i.test(q))return require('./check.cjs').check(this,prefs);
+    if(this.provider?.provider==='local'&&!this.provider.tools){
+      if(this.runController)throw Error('Another task is running.');
+      this.runController=new AbortController();this.broadcast();
+      try{return await this.local.chat(this.provider.id,q,this.runController.signal,action=>this.event('progress',{action,step:1}))}
+      finally{this.runController=null;this.broadcast()}
+    }
     const t=this.current;
     if(/^\/?search\s/i.test(q)&&(!this.provider||q.startsWith('/'))){
       const term=q.replace(/^\/?search\s+/i,'');this.add(search(term,this.data.settings.engine),'assistant');
@@ -539,22 +583,77 @@ class Vey{
     if(this.runController||this.portalBusy)throw Error('Another task is running.');
     this.runController=new AbortController();this.broadcast();
     try{
-      const ok=await this.confirm('Start a task with '+this.provider.provider+'?', 'Your prompt and content from U Browser’s built-in AI tabs may be sent to '+this.provider.model+'. The in-app assistant can also read tabs you explicitly shared with it.'+this.tabs.filter(x=>x.grant?.owner==='assistant').map(x=>' '+x.grant.origin).join('')+'. The model can open and read websites. Changes require review. Up to 14 browser steps. Provider usage limits or charges may apply.','Run task');
-      if(!ok)throw Error('Canceled.');
       const aim=t&&this.canUse(t,'assistant')?q+'\nCurrently selected AI tab ID: '+t.id:q;
       const progress=(action,step)=>this.event('progress',{action,step});
       const send=(n,a)=>this.tool(n,a,'assistant');
       if(this.runController.signal.aborted||!this.provider)throw Error('Stopped.');
       const answer=this.provider.provider==='codex'
         ?await this.codex.run(aim,send,this.runController.signal,progress)
-        :await model.run(this.provider,aim,send,this.runController.signal,progress);
+        :await model.run(this.provider.provider==='local'?{...this.provider,complete:messages=>this.local.complete(this.provider.id,messages,this.runController.signal,action=>progress(action,1),true)}:this.provider,aim,send,this.runController.signal,progress);
       this.log('Assistant task finished');return answer;
     }finally{this.runController=null;this.broadcast()}
   }
   async command(cmd,a={}){
     const t=this.current,d=this.data,w=this.window;
+    if(this.private&&['openChat','chatCommand','preparePlugin','codexConnect','clearChats','share','grant','model','offlineUse','offlineDownload','offlineRemove','task','saveTask'].includes(cmd))throw Error('Assistant connections and saved tasks are off in Incognito.');
     switch(cmd){
+      case 'profile':return this.manager.command(a.op,a,this);
+      case 'group':groupTabs(this,a);break;
+      case 'testStart':
+        if(this.private)throw Error('Open a normal profile for testing.');
+        return this.driver.start(a.origin);
+      case 'testURL':
+        if(!this.driver.endpoint)throw Error('Start a local test session first.');
+        clipboard.writeText(this.driver.endpoint);return;
+      case 'testStop':this.driver.stop();return;
+      case 'reading':return pageMenu.readView(this,t,!!a.source,prefs);
+      case 'inspect':return pageMenu.inspect(this,t);
+      case 'editor':return require('./editor.cjs').open(this,a.kind,prefs);
       case 'state':return this.state();
+      case 'testBrowser':return require('./check.cjs').check(this,prefs);
+      case 'speed':{
+        if(this.speedBusy)throw Error('Speed test already running.');
+        this.speedBusy=true;
+        try{
+          const start=performance.now(),res=await fetch('https://speed.cloudflare.com/__down?bytes=10000000',{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(35000)});
+          const first=performance.now();
+          if(!res.ok)throw Error();
+          let n=0;for await(const chunk of res.body){n+=chunk.length;if(n>10000000)throw Error()}
+          if(n!==10000000)throw Error();
+          return {mbps:Math.round(n*.08/(performance.now()-start))/10,first:Math.round(first-start)};
+        }catch{throw Error('Could not measure speed. Check your connection and try again.')}
+        finally{this.speedBusy=false}
+      }
+      case 'vpnProfiles':return vpn.profiles();
+      case 'vpnAdd':return vpn.profiles(a);
+      case 'vpnSettings':return shell.openExternal('ms-settings:network-vpn');
+      case 'vpnDial':{
+        const name=vpn.profileName(a.name);
+        if(!await this.confirm(a.connect?'Connect Windows VPN?':'Disconnect Windows VPN?',name+' changes network routing for Windows, including other apps. Windows handles sign-in.',a.connect?'Connect':'Disconnect'))return vpn.profiles();
+        return vpn.dial(name,!!a.connect);
+      }
+      case 'newChat':if(!this.runController)this.local.history=[];return;
+      case 'offlineDownload':return this.library.start(a.id);
+      case 'offlinePause':this.library?.pause();return;
+      case 'offlineUse':
+      case 'offlineRemove':{
+        if(this.runController||this.codex.state==='preparing'||this.codex.state==='login')throw Error('Finish the current task first.');
+        this.library.scan();
+        const m=this.library.rows.find(x=>x.id===a.id);
+        if(!m)throw Error('Choose a model.');
+        if(cmd==='offlineRemove'){
+          if(!await this.confirm('Remove '+m.title+'?', 'This deletes the downloaded model files for this profile.','Remove'))return;
+          if(this.runController)throw Error('Finish the current task first.');
+          if(this.provider?.id===a.id){this.provider=null;this.stop();await this.local.reset();this.event('resetChat')}
+          this.library.remove(a.id);break;
+        }
+        if(!m.installed)throw Error('Download this model first.');
+        for(const tab of this.tabs)if(tab.grant?.owner==='assistant')this.revoke(tab);
+        if(this.codex.state!=='off')this.codex.close();
+        this.provider=null;await this.local.reset();
+        this.provider={provider:'local',model:m.title,id:m.id,tools:a.tools===true};
+        this.event('resetChat');break;
+      }
       case 'openChat':this.dock.open(a.id,a.custom);return;
       case 'dock':return this.dock.action(a.action);
       case 'chatCommand':return chats.runCommand(this,a);
@@ -568,10 +667,10 @@ class Vey{
         return;
       case 'codexConnect':{
         if(this.runController||this.codex.state!=='off')throw Error('Finish or disconnect the current session first.');
-        if(!await this.confirm('Connect ChatGPT through Codex?', 'U Browser downloads the verified OpenAI Codex app server from GitHub if needed (78 MB download, 314 MB on disk). OpenAI handles sign-in in your default browser. Codex keeps a separate local sign-in until you sign out. Your account limits apply. This replaces your current model.','Connect'))return false;
+        if(!fs.existsSync(path.join(this.codex.home,'codex-app-server-'+release+'.exe'))&&!await this.confirm('Connect ChatGPT through Codex?', 'U Browser downloads the verified OpenAI Codex app server from GitHub if needed (78 MB download, 314 MB on disk). OpenAI handles sign-in in your default browser. Codex keeps a separate local sign-in until you sign out. Your account limits apply. This replaces your current model.','Connect'))return false;
         if(this.runController||this.exiting)throw Error('Finish the current task first.');
         for(const tab of this.tabs)if(tab.grant?.owner==='assistant')this.revoke(tab);
-        this.provider=null;
+        this.provider=null;await this.local.reset();this.event('resetChat');
         await this.codex.connect(s=>shell.openExternal(s));
         if(this.codex.connected){this.provider={provider:'codex',model:'ChatGPT via Codex'};this.broadcast();return true}
         return false;
@@ -604,22 +703,26 @@ class Vey{
       case 'mute':{const x=this.tabs.find(x=>x.id===a.id);if(x?.view){x.muted=!x.muted;x.view.webContents.setAudioMuted(x.muted)}break}
       case 'reopen':this.restore();return;
       case 'visit':{
-        const target=a.query?search(a.text,d.settings.engine):address(a.text,d.settings.engine);
+        const engine=['google','duck','bing','brave','ecosia','yahoo','wiki','u'].includes(a.engine)?a.engine:d.settings.engine;
+        const target=a.query?search(a.text,engine):address(a.text,engine);
+        if(engine==='u'&&target&&!url(a.text)&&target===search(a.text,engine)){
+          require('./search.cjs').show(this,a.text,a.fresh);return;
+        }
         if(!target)return;
-        if(a.fresh||t.owner!=='personal')this.add(target);
+        if(a.fresh||t.editor||t.owner!=='personal')this.add(target);
         else this.go(t,target);
         return;
       }
       case 'nav':this.nav(t,a.dir);return;
-      case 'home':if(t.view)this.add();else this.event('focusHome');return;
+      case 'home':if(t.view||t.result)this.add();else this.event('focusHome');return;
       case 'bookmark':this.bookmark();return;
       case 'clearHistory':
         d.history=[];this.closed=[];break;
       case 'clearData':
-        if(!await this.confirm('Clear browsing data?','Codex sign-in is separate. Use Sign out in the model panel to remove it. This closes all tabs, signs you out of websites and removes cookies, saved sessions, cache, history, saved tasks and the download list. Bookmarks and files on disk are kept.','Clear data'))return;
+        if(!await this.confirm('Clear browsing data?','Codex sign-in is separate. Use Sign out in the model panel to remove it. This closes browser tabs, leaves local file tabs open, signs you out of websites and removes cookies, saved sessions, cache, history, saved tasks and the download list. Bookmarks and files on disk are kept.','Clear data'))return;
         this.stop();this.conn.stop();d.settings.connector=false;
-        await this.dock.clear();this.event('resetChat');
-        for(const v of [...this.tabs])this.close(v);
+        await this.dock.clear();await this.local.reset();this.event('resetChat');
+        for(const v of [...this.tabs])if(!v.editor)this.close(v);
         this.closed=[];d.history=[];d.session=[];d.downloads=[];d.saved=[];
         for(const ses of Object.values(this.partitions)){
           await ses.clearStorageData();await ses.clearCache();await ses.clearAuthCache();
@@ -648,8 +751,8 @@ class Vey{
         break;
       }
       case 'prefs':{
-        for(const key of ['remember','history'])if(typeof a[key]==='boolean')d.settings[key]=a[key];
-        for(const [key,allowed] of Object.entries({theme:['system','dark','light'],engine:['google','duck','bing'],wall:['mist','ink','plain']}))if(allowed.includes(a[key]))d.settings[key]=a[key];
+        for(const key of ['remember','history'])if(!this.private&&typeof a[key]==='boolean')d.settings[key]=a[key];
+        for(const [key,allowed] of Object.entries({theme:['system','dark','light'],engine:['google','duck','bing','brave','ecosia','wiki','yahoo','u'],wall:['mist','ink','plain']}))if(allowed.includes(a[key]))d.settings[key]=a[key];
         if(a.connector===true&&!this.conn.active){await this.conn.start();d.settings.connector=true;this.log('MCP connector enabled')}
         if(a.connector===false){this.conn.stop();this.stop();d.settings.connector=false;this.log('MCP connector disabled')}
         break;
@@ -681,7 +784,7 @@ class Vey{
         const next=a.disconnect?null:model.settings(a.provider,cut(a.model,120),cut(a.key,600));
         for(const tab of this.tabs)if(tab.grant?.owner==='assistant')this.revoke(tab);
         if(this.codex.state!=='off')this.codex.close();
-        this.provider=next;
+        this.provider=next;await this.local.reset();this.event('resetChat');
         this.event('toast',this.provider?'Model configured for this session':'Model disconnected');break;
       case 'copy':clipboard.writeText(String(a.text).slice(0,24000));return;
       case 'zoom':this.zoom(a.delta);return;

@@ -16,11 +16,11 @@ async function run(){
   process.env.APPDATA=root;process.env.XDG_CONFIG_HOME=root;
   v=new Vey(dir);
   for(const part of ['persist:vey-web','vey-connected','vey-assistant','persist:ub-chat'])require('electron').session.fromPartition(part).protocol.handle('https',req=>mock(new URL(req.url).pathname));
-  const errors=[];
+  let profiles;const errors=[];
   app.on('web-contents-created',(_,wc)=>wc.on('console-message',d=>{if(d.level==='error'){errors.push(d.message);console.error('UI ERROR',d.message)}}));
   ipcMain.handle('vey',async(e,cmd,a)=>{
-    if(!v.isShell(e))throw Error('Untrusted sender.');
-    try{return {value:await v.command(cmd,a)}}catch(err){return {error:err.message}}
+    const owner=v.isShell(e)?v:profiles?.owner(e);if(!owner)throw Error('Untrusted sender.');
+    try{return {value:await owner.command(cmd,a)}}catch(err){return {error:err.message}}
   });
   await v.start();await sleep(350);
   const wc=v.window.webContents,js=code=>wc.executeJavaScript(code);
@@ -35,6 +35,14 @@ async function run(){
   ok(wc.getURL()==='vey://shell/index.html'&&await js('typeof window.vey.send==="function" && document.styleSheets.length>0'),'trusted app protocol and isolated preload');
   ok(!v.conn.active,'MCP starts disabled');
   ok(typeof require('node:zlib').createZstdDecompress==='function','packaged runtime supports the optional Codex download');
+  const diagnostic=await v.command('task',{text:'test browser automation'});
+  ok(diagnostic.includes('Browser check passed'),'in-app self-test reads, fills and clicks locally');
+  await click('#offlineModels');await shot('offline');
+  ok(await js('document.querySelectorAll("#panel .card").length===3'),'three downloadable models');
+  await click('#vpnToggle');await shot('vpn');
+  ok(await js('!!document.querySelector("#newVPN")'),'VPN profiles and creation');
+  await click('#profileSwitch');await shot('profiles');
+  ok(await js('!!document.querySelector("#newProfile")'),'profile picker');
   await click('.appsMenu');
   ok(await js('document.querySelectorAll(".appGrid button").length===16'),'16 Google service shortcuts');
   await click('#aiToggle');
@@ -113,15 +121,18 @@ async function run(){
   await assert.rejects(tool('run',command),/declined/);
   ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Vey"'),'Rust plans require review');
   v.confirm=async()=>true;
-  const speeds=[],fresh=[];
+  const speeds=[],fresh=[],embedded=v.compiler;
+  assert.ok(embedded instanceof require('../app/embedded.cjs').Embedded);
+  const NativeCompiler=require('../app/compiler.cjs');
   for(let i=0;i<24;i++){
     // Measure identical commands on the same page, first after a restart
     // then on a warm helper. Both paths cross the renderer boundary.
-    v.compiler.close();
     for(const sample of [fresh,speeds]){
+      v.compiler=sample===fresh?new NativeCompiler(v.mcpPath):embedded;
       const start=performance.now();
       const response=await tool('run',{...command,code:sample===fresh?'fcya':'fcna',values:[(sample===fresh?'Cold':'Value')+i,sample===fresh?'B':'A']});
       const elapsed=performance.now()-start;
+      if(sample===fresh)v.compiler.close();
       assert.equal(response.applied.length,4);if(i>2)sample.push(elapsed);
     }
   }
@@ -129,12 +140,12 @@ async function run(){
     values.sort((a,b)=>a-b);
     return {samples:values.length,medianMs:+values[10].toFixed(2),p95Ms:+values[19].toFixed(2),maxMs:+values[20].toFixed(2)};
   };
-  timings={...measure(speeds),freshProcess:measure(fresh),scope:'Local four-action form with the same labels. Fresh process then reused Rust process. Automatic test approval. Excludes page load, human response and inference.'};
+  timings={...measure(speeds),freshProcess:measure(fresh),scope:'Local four-action form with the same labels. Fresh native process then embedded Rust WebAssembly. Automatic test approval. Excludes page load, human response and inference.'};
   console.log('Form benchmark',JSON.stringify(timings));
   ok(await ai.view.webContents.executeJavaScript('document.querySelector("input").value==="Value23" && document.querySelector("select").value==="A" && !document.querySelector("[type=checkbox]").checked'),'repeated Rust form commands produce expected state');
-  const engine=v.compiler.child;
+  const engine=v.compiler.instance;
   const compiled=await Promise.all(Array.from({length:16},(_,i)=>v.compile({tab,code:'f',targets:['Title'],values:['Title '+i]})));
-  ok(engine===v.compiler.child&&compiled.every((x,i)=>x.steps[0].value==='Title '+i),'one Rust process returns ordered replies to simultaneous requests');
+  ok(engine&&engine===v.compiler.instance&&compiled.every((x,i)=>x.steps[0].value==='Title '+i),'the embedded Rust engine returns ordered replies to simultaneous requests');
   await ai.view.webContents.executeJavaScript('document.getElementById("extra").innerHTML=\'<div contenteditable="true" aria-label="Draft"></div>\'');
   const edit={tab,code:'f',targets:['Draft'],values:['<b>Hello</b>']};
   const edited=await tool('run',edit);
@@ -181,9 +192,10 @@ async function run(){
       assert.match(payload.recent[0].result.text,/Recorded/);
       return Response.json({message:{content:JSON.stringify({answer:'The heading is Demo /private.'})}});
     };
+    v.confirm=async title=>{throw Error('Unexpected task dialog '+title)};
     const response=await v.command('task',{text:'Open the current tab and tell me the heading'});
     ok(rounds===2&&response.includes('Demo /private'),'in-app two-step task with simulated Ollama response');
-  }finally{global.fetch=originalFetch}
+  }finally{global.fetch=originalFetch;v.confirm=async()=>true}
   await v.command('model',{disconnect:true});
   await v.command('saveTask',{text:'open example.com'});
   v.persist();
@@ -285,6 +297,15 @@ async function run(){
   ok(after.every(x=>x.text==='Recorded'),'all six postconditions verified');
   for(const x of kept)await tool('close',{tab:x.tab});
   v.stop();
+  if(process.env.VEY_CODEX){
+    const mcp=v.mcpPath;
+    v.mcpPath=path.join(root,'missing-connector.exe');v.compiler?.close();v.compiler=null;
+    let reviewed=0;v.confirm=async title=>{assert.ok(!title.startsWith('Start a task'));reviewed++;return true};
+    await require('./turn.cjs').turn(process.env.VEY_CODEX,(n,a)=>v.tool(n,a,'assistant'));
+    const live=v.tabs.find(t=>t.url==='https://fixture.org/route');
+    ok(reviewed===1&&await live.view.webContents.executeJavaScript('document.querySelector("input").value==="Codex test" && document.querySelector("p").textContent==="Recorded"'),'real Codex app server scans, fills and activates a form without a native connector and with a single write review');
+    v.close(live);v.mcpPath=mcp;v.confirm=async()=>true;v.select(personal);
+  }
   await click('#chatToggle');await shot('chats');
   ok(await js('document.querySelectorAll(".siteGrid button").length===6'),'chat provider choices');
   await click('[data-chat=chatgpt]');await sleep(450);
@@ -321,8 +342,37 @@ async function run(){
   ok(personal.zoom===110&&personal.view.webContents.getZoomFactor()>1,'zoom controls');
   v.close(personal);v.restore();await v.ready(v.current,v.epoch);
   ok(v.current.url===personal.url,'reopen closed tab');
+  const failures=[];
+  try{await require('./tools.cjs')(v,ok)}catch(e){failures.push(e.stack);v.driver.stop()}
   await v.command('clearData',{});
   ok(v.tabs.length===1&&!v.current.url&&!v.data.history.length&&v.data.bookmarks.length===1,'clear browsing data retains bookmarks');
+  try{await require('./edit.cjs')(v,root,ok)}catch(e){failures.push(e.stack)}
+  if(failures.length)throw Error(failures.join(' | '));
+  const first=v.current,second=v.add();
+  await v.command('group',{tabs:[first.id,second.id],op:'create',name:'Research'});
+  await v.command('group',{id:first.group.id,op:'collapse'});await sleep(190);
+  ok(await js('document.querySelectorAll(".tab").length===1 && document.querySelector(".tag").textContent.includes("Research")'),'group collapse keeps active tab visible');
+  await click('.tag');
+  ok(await js('document.querySelectorAll(".tab").length===2'),'group expands');
+  await v.command('prefs',{engine:'u'});await v.command('visit',{text:'github projects'});await sleep(120);
+  ok(await js('!document.querySelector("#searchPage").hidden'),'U Search opens within U Browser');
+  await v.command('visit',{text:'github'});await sleep(120);
+  ok(v.current.result.rows.some(x=>x.url==='https://github.com/'),'U Search ranks local results immediately');
+  await shot('search');
+  const p=profiles=new (require('../app/profiles.cjs').Profiles)(dir,Vey);
+  await p.command('create',{name:'Work'},v);const work=p.windows.get(p.rows[1].id);
+  ok(work.partitions.personal!==v.partitions.personal&&work.partitions.personal.isPersistent()&&work.data.bookmarks.length===0&&work.dock.session!==v.dock.session,'independent persistent site and chat profiles');
+  work.window.close();
+  clearTimeout(v.timer);v.persist();
+  const diskBefore=fs.readFileSync(v.store,'utf8');
+  await p.command('private',{},v);
+  const priv=[...p.windows.values()].find(x=>x.private);
+  ok(priv&&!priv.partitions.personal.isPersistent()&&!priv.dock.session.isPersistent()&&priv.partitions.personal!==v.partitions.personal,'Incognito sessions are memory-only');
+  await assert.rejects(priv.command('grant',{owner:'assistant'}));
+  await assert.rejects(priv.command('prefs',{connector:true}));
+  priv.persist();priv.window.close();
+  ok(fs.readFileSync(v.store,'utf8')===diskBefore,'Incognito does not rewrite profile state');
+  if(errors.length)throw Error('Console: '+errors.slice(0,3).join(' | '));
   ok(errors.length===0,'no renderer console errors');
   report({complete:true});console.log('PASS',passed);v.shutdown();app.exit(0);
 }
