@@ -218,3 +218,11 @@ For an independent check of an unpacked build after restoring the pack dependenc
 ## Credits
 
 U Browser source uses the MIT license. Electron and Chromium notices are included with the Windows package, alongside the Rust dependency licenses. Inter, Lucide and Simple Icons licenses are under `app/ui/assets`. Third-party service names and marks identify their respective websites. No affiliation is implied.
+
+<!-- CONTRIBUTORS:START -->
+<h2>Contributors <a href="https://github.com/uniqueopensource/Vey/graphs/contributors"><img src="https://raw.githubusercontent.com/uniqueopensource/Vey/main/.github/contributors/count.svg" alt="2" height="20" align="top"/></a></h2>
+<p>
+  <a href="https://github.com/KPhanindraReddy" title="KPhanindraReddy"><img src="https://raw.githubusercontent.com/uniqueopensource/Vey/main/.github/contributors/kphanindrareddy.svg" width="40" height="40" alt="KPhanindraReddy"/></a>
+  <a href="https://github.com/claude" title="claude"><img src="https://raw.githubusercontent.com/uniqueopensource/Vey/main/.github/contributors/claude.svg" width="40" height="40" alt="claude"/></a>
+</p>
+<!-- CONTRIBUTORS:END -->
