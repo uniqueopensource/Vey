@@ -10,7 +10,6 @@ Read up to 24 pages in one request, and fill forms by field name.
 
 [![Windows verification](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-333)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/uniqueopensource/Vey?logo=github&label=stars&color=F5B301)](https://github.com/uniqueopensource/Vey/stargazers)
 
 </div>
 
