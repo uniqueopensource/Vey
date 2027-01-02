@@ -1,13 +1,29 @@
-# U Browser
+<div align="center">
+
+<h1><img src="app/ui/assets/mark.svg" width="34" alt=""> U Browser</h1>
+
+**Browse with an assistant in the same window.**
+
+Read up to 24 pages in one request, and fill forms by field name.
+
+[Download page](https://uniqueopensource.github.io/Vey/) · [Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
 
 [![Windows verification](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/uniqueopensource/Vey/actions/workflows/windows.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-333)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/uniqueopensource/Vey?logo=github&label=stars&color=F5B301)](https://github.com/uniqueopensource/Vey/stargazers)
 
-**Browse with an assistant in the same window.** Read up to 24 pages in one request. Fill forms by field name and review changes across six tabs together. Share a signed-in tab only when you choose.
+</div>
+
+**Windows, with [Scoop](https://scoop.sh)**
+
+```powershell
+scoop bucket add uniqueoss-browser https://github.com/uniqueopensource/Vey.git
+scoop install uniqueoss-browser/u-browser
+```
+
+Share a signed-in tab only when you choose.
 
 If U Browser is useful to you, please [star the repository](https://github.com/uniqueopensource/Vey) so other Windows users can find it. Bug reports and ideas are welcome in [issues](https://github.com/uniqueopensource/Vey/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test.
-
-[Download page](https://uniqueopensource.github.io/Vey/) · [Windows downloads](https://github.com/uniqueopensource/Vey/releases/latest) · [Setup guide](START.txt) · [Measurements](VERIFICATION.md) · [Source](https://github.com/uniqueopensource/Vey)
 
 U Browser uses Chromium for web pages and Rust for local command compilation and the MCP connector. Your personal tabs, chat panel, in-browser assistant and local MCP clients use separate browsing sessions by default. This Windows x64 build is unsigned and receives updates by manual download.
 
